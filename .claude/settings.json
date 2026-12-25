@@ -1,4 +1,42 @@
 {
+  "permissions": {
+    "allow": [
+      "Bash(bun run verify:*)",
+      "Bash(bun run check:*)",
+      "Bash(bun run fix:*)",
+      "Bash(bun run typecheck:*)",
+      "Bash(bun run test:*)",
+      "Bash(bun --filter @lingbuzz/db typecheck:*)",
+      "Bash(bun --filter @lingbuzz/db test:*)",
+      "Bash(bun --filter @lingbuzz/scraper typecheck:*)",
+      "Bash(bun --filter @lingbuzz/scraper test:*)",
+      "Bash(bun --filter @lingbuzz/api typecheck:*)",
+      "Bash(bun --filter @lingbuzz/api test:*)",
+      "Bash(bun install --frozen-lockfile)",
+      "Bash(git status:*)",
+      "Bash(git diff:*)",
+      "Bash(git log:*)",
+      "Bash(git show:*)",
+      "Bash(git fetch:*)",
+      "Bash(git rev-parse:*)",
+      "Bash(git merge-base:*)",
+      "Bash(git ls-files:*)",
+      "Bash(git check-ignore:*)",
+      "Bash(git branch --show-current)",
+      "Bash(git worktree list:*)",
+      "Bash(gh issue view:*)",
+      "Bash(gh issue list:*)",
+      "Bash(gh label list:*)",
+      "Bash(gh pr view:*)",
+      "Bash(gh pr list:*)",
+      "Bash(gh pr diff:*)",
+      "Bash(gh pr checks:*)",
+      "Bash(gh run view:*)",
+      "Bash(gh run list:*)",
+      "Bash(gh run watch:*)",
+      "Read(~/.claude/skills/**)"
+    ]
+  },
   "hooks": {
     "PostToolUse": [
       {
