@@ -35,7 +35,15 @@ bun run fix
 
 # Type check
 bun run typecheck
+
+# Everything CI runs, in one command: lint, typecheck and tests for the root
+# and every workspace (about 5 seconds)
+bun run verify
 ```
+
+Prefer `bun run verify` over running the lint, typecheck and test commands one
+at a time: it is one tool call instead of nine, and it exits non-zero on the
+first failure, so there is no need to append `; echo "EXIT: $?"`.
 ## Code Architecture
 
 ### Scraping Flow

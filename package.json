@@ -12,6 +12,7 @@
     "check": "ultracite check",
     "fix": "ultracite fix",
     "typecheck": "tsgo --noEmit",
+    "verify": "bun run check && bun run typecheck && bun --filter '*' typecheck && bun run test && bun --filter '*' test",
     "db:generate": "bun --filter @lingbuzz/db generate",
     "db:migrate": "bun run --env-file=.env --filter @lingbuzz/db migrate",
     "db:rebuild-fts": "bun run --env-file=.env --filter @lingbuzz/db rebuild:fts",
