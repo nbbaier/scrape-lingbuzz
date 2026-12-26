@@ -7,6 +7,8 @@
   ],
   "module": "src/index.ts",
   "scripts": {
+    "verify:vp": "vp run --no-cache --log grouped workspace",
+    "verify:vp:cached": "vp run --remote-cache off --log grouped workspace",
     "test": "vitest run",
     "test:watch": "vitest",
     "check": "ultracite check",
@@ -24,6 +26,7 @@
     "@types/bun": "^1.3.8",
     "@typescript/native-preview": "^7.0.0-dev.20260209.1",
     "ultracite": "7.1.5",
+    "vite-plus": "1.12.0",
     "vitest": "^4.0.18"
   },
   "peerDependencies": {
