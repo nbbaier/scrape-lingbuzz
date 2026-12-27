@@ -1,8 +1,9 @@
 import { JSDOM } from "jsdom";
 import { BASE_URL } from "./constants";
 import {
+  type PaperHeading,
   parseAbstract,
-  parseCenterElement,
+  parseHeading,
   parseTable,
 } from "./parsing-helpers";
 import { ParsedPaperSchema } from "./schemas";
@@ -13,7 +14,6 @@ import { logger } from "./utils/logger";
 const QUOTE_REGEX = /"/g;
 const WHITESPACE_REGEX = /\s+/g;
 const DOWNLOAD_COUNT_REGEX = /\d+/;
-const FORMAT_PREFIX_REGEX = /^Format:/;
 
 const stripControlChars = (value: string): string =>
   Array.from(value)
@@ -40,26 +40,21 @@ const getTableValue = (table: Map<string, string>, keys: string[]): string => {
 };
 
 const parseHeaderData = (
-  header: string[],
+  document: Document,
   paperId: string
-): { title: string; authors: string[]; date: string } | null => {
-  const titleRaw = header[0];
-  const authorsRaw = header[1];
-  const dateRaw = header[2];
+): PaperHeading | null => {
+  const heading = parseHeading(document);
 
-  if (!(titleRaw && authorsRaw)) {
+  if (!heading || heading.authors.length === 0) {
     logger.warn(`Missing header data for paper ${paperId}`);
     return null;
   }
 
-  const title = normalizeText(titleRaw);
-  const authors = normalizeText(authorsRaw)
-    .split(",")
-    .map((author) => author.trim())
-    .filter(Boolean);
-  const date = dateRaw ? normalizeText(dateRaw) : "";
-
-  return { title, authors, date };
+  return {
+    title: normalizeText(heading.title),
+    authors: heading.authors.map(normalizeText),
+    date: normalizeText(heading.date),
+  };
 };
 
 const parseDownloads = (rowTexts: Map<string, string>): number => {
@@ -77,29 +72,16 @@ const parseDownloads = (rowTexts: Map<string, string>): number => {
   return match ? Number.parseInt(match[0], 10) || 0 : 0;
 };
 
+/**
+ * Papers without an abstract have no `.abstract` element at all. Line breaks
+ * become whitespace so the words around them aren't joined together.
+ */
 const extractRawAbstract = (document: Document): string => {
-  const body = document.querySelector("body");
-  if (!body) {
-    return "";
+  const abstract = document.querySelector("body > .abstract");
+  for (const element of abstract?.querySelectorAll("br, p, div, li") ?? []) {
+    element.after("\n");
   }
-
-  const legacyNode = body.childNodes[5];
-  if (legacyNode?.nodeType === 3 && legacyNode.textContent?.trim()) {
-    return legacyNode.textContent;
-  }
-
-  const table = body.querySelector("table");
-  if (table) {
-    let curr: ChildNode | null = table.nextSibling;
-    while (curr) {
-      if (curr.nodeType === 3 && curr.textContent?.trim()) {
-        return curr.textContent;
-      }
-      curr = curr.nextSibling;
-    }
-  }
-
-  return body.childNodes[5]?.textContent ?? "";
+  return abstract?.textContent ?? "";
 };
 
 export function parsePaperPage(
@@ -114,10 +96,9 @@ export function parsePaperPage(
     return null;
   }
 
-  const header = parseCenterElement(document);
   const rowTexts = parseTable(document);
 
-  const headerData = parseHeaderData(header, paperId);
+  const headerData = parseHeaderData(document, paperId);
   if (!headerData) {
     return null;
   }
@@ -130,10 +111,7 @@ export function parsePaperPage(
   );
   const keywords = splitKeywords(keywordsRaw);
   const downloads = parseDownloads(rowTexts);
-  const rawAbstract = extractRawAbstract(document);
-  const abstract = FORMAT_PREFIX_REGEX.test(rawAbstract)
-    ? ""
-    : parseAbstract(rawAbstract);
+  const abstract = parseAbstract(extractRawAbstract(document));
 
   const paperData: ParsedPaper = {
     lingbuzzId: paperId,

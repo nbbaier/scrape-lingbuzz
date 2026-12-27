@@ -1,26 +1,38 @@
+export interface PaperHeading {
+  authors: string[];
+  date: string;
+  title: string;
+}
+
+const LEADING_COMMA_REGEX = /^\s*,\s*/;
+
 /**
- * Parses the center element in a document and returns an array of strings.
+ * Parses the heading of a paper page: the title is in an `h1`, each author is
+ * in its own `span`, and the date is loose text after the authors.
  *
  * @param document - The document to parse.
- * @returns An array of strings representing the parsed center element.
+ * @returns The raw heading fields, or null if the page has no paper heading.
  */
-export function parseCenterElement(document: Document): string[] {
-  const centerElement = document.querySelector("body > center");
-  if (!centerElement) {
-    return [];
+export function parseHeading(document: Document): PaperHeading | null {
+  const heading = document.querySelector("body > .heading");
+  const title = heading?.querySelector("h1")?.textContent?.trim();
+  if (!(heading && title)) {
+    return null;
   }
 
-  const linesWithHtml = centerElement.innerHTML.split(/<br\s*\/?>/gi);
+  const authors = Array.from(heading.querySelectorAll(":scope > span"))
+    .map((span) =>
+      (span.textContent ?? "").replace(LEADING_COMMA_REGEX, "").trim()
+    )
+    .filter(Boolean);
 
-  const tempDiv = document.createElement("div");
-  const lines = linesWithHtml
-    .map((line) => {
-      tempDiv.innerHTML = line;
-      return tempDiv.textContent?.trim() || "";
-    })
-    .filter(Boolean); // Filter out any empty strings
+  const date = Array.from(heading.childNodes)
+    .filter((node) => node.nodeType === node.TEXT_NODE)
+    .map((node) => node.textContent?.trim() ?? "")
+    .filter(Boolean)
+    .join(" ");
 
-  return lines;
+  return { title, authors, date };
 }
 
 /**

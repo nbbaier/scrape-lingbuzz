@@ -97,6 +97,18 @@ function printStats() {
   }
 }
 
+/**
+ * Fails the run when papers were found but none could be scraped, which
+ * usually means the site's HTML changed. Otherwise the run would stay green.
+ */
+function assertSomePapersScraped() {
+  if (stats.papersAttempted > 0 && stats.papersSucceeded === 0) {
+    throw new Error(
+      `None of the ${stats.papersAttempted} new papers could be scraped; the site's HTML may have changed`
+    );
+  }
+}
+
 const currentPapers = await loadPapers();
 
 if (currentPapers.length === 0) {
@@ -109,11 +121,13 @@ if (currentPapers.length === 0) {
   await scrapePapers(ids);
   logger.info("Scraping complete");
   printStats();
+  assertSomePapersScraped();
 } else if (newIdsList.length > 0) {
   logger.info(`Scraping ${newIdsList.length} new papers`);
   await scrapePapers(newIdsList);
   logger.info("Scraping complete");
   printStats();
+  assertSomePapersScraped();
 } else {
   logger.info("No new papers to scrape");
 }

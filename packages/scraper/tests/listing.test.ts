@@ -1,6 +1,20 @@
+import { readFileSync } from "node:fs";
 import { JSDOM } from "jsdom";
 import { describe, expect, test, vi } from "vitest";
-import { fetchListingPage, parseListingRow } from "../src/listing";
+import { LISTING_URL } from "../src/constants";
+import {
+  fetchListingPage,
+  generateListingUrls,
+  parseListingRow,
+} from "../src/listing";
+import { fetchWithRetry } from "../src/utils/retry";
+
+vi.mock("../src/utils/retry", () => ({ fetchWithRetry: vi.fn() }));
+
+const listingHtml = readFileSync(
+  new URL("./fixtures/listing.html", import.meta.url),
+  "utf-8"
+);
 
 function createRow(html: string): HTMLTableRowElement {
   const dom = new JSDOM(`<table><tbody><tr>${html}</tr></tbody></table>`);
@@ -109,52 +123,48 @@ describe("parseListingRow", () => {
 });
 
 describe("fetchListingPage", () => {
-  test("parses rows when an intermittent banner table precedes the content table", async () => {
-    const mockHtml = `
-      <html>
-      <body>
-        <table><tr><td>announcement</td></tr></table>
-        <table></table>
-        <table></table>
-        <table>
-          <tr>
-            <td>
-              <table>
-                <tr>
-                  <td><a href="/_person/jdoe">Doe, John</a></td>
-                  <td>new</td>
-                  <td><a href="/lingbuzz/007001/current.pdf?_s=abc">pdf</a></td>
-                  <td><a href="/lingbuzz/007001">A New Paper</a></td>
-                </tr>
-                <tr>
-                  <td><a href="/_person/asmith">Smith, Alice</a></td>
-                  <td>2026-01</td>
-                  <td><a href="/lingbuzz/006500/current.pdf">pdf</a></td>
-                  <td><a href="/lingbuzz/006500">An Updated Paper</a></td>
-                </tr>
-              </table>
-            </td>
-          </tr>
-        </table>
-      </body>
-      </html>
-    `;
+  test("parses a real listing page", async () => {
+    vi.mocked(fetchWithRetry).mockResolvedValue(new Response(listingHtml));
 
-    const retryModule = await import("../src/utils/retry");
-    const fetchSpy = vi
-      .spyOn(retryModule, "fetchWithRetry")
-      .mockResolvedValue(new Response(mockHtml));
+    const rows = await fetchListingPage(LISTING_URL);
 
-    const rows = await fetchListingPage(
-      "https://ling.auf.net/lingbuzz/_listing?start=1"
+    expect(rows.map((row) => row.paperId)).toEqual([
+      "010641",
+      "010587",
+      "010640",
+      "010639",
+    ]);
+    expect(rows[0].status).toBe("new");
+    expect(rows[0].authors.get(1)?.authorUrl).toBe(
+      "https://ling.auf.net/lingbuzz/_person/oren_litwin"
     );
+  });
 
-    expect(rows.length).toBe(2);
-    expect(rows[0].paperId).toBe("007001");
-    expect(rows[0].title).toBe("A New Paper");
-    expect(rows[1].paperId).toBe("006500");
-    expect(rows[1].status).toBe("2026-01");
+  test("throws when the page has no papers", async () => {
+    vi.mocked(fetchWithRetry).mockResolvedValue(new Response("<p>Changed</p>"));
 
-    fetchSpy.mockRestore();
+    await expect(fetchListingPage(LISTING_URL)).rejects.toThrow(
+      "No papers found"
+    );
+  });
+});
+
+describe("generateListingUrls", () => {
+  test("covers every paper: 50 on the first page, then 100 per page", async () => {
+    expect(await generateListingUrls(50)).toEqual([LISTING_URL]);
+    expect(await generateListingUrls(151)).toEqual([
+      LISTING_URL,
+      `${LISTING_URL}?page=2`,
+      `${LISTING_URL}?page=3`,
+    ]);
+  });
+
+  test("reads the paper count from the page", async () => {
+    vi.mocked(fetchWithRetry).mockResolvedValue(new Response(listingHtml));
+
+    const urls = await generateListingUrls();
+
+    // 10442 papers
+    expect(urls).toHaveLength(105);
   });
 });

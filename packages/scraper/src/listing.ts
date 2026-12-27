@@ -1,34 +1,34 @@
 import { JSDOM } from "jsdom";
-import { BASE_URL, LISTING_PAGE_SIZE } from "./constants";
+import {
+  BASE_URL,
+  FIRST_LISTING_PAGE_SIZE,
+  LISTING_PAGE_SIZE,
+  LISTING_URL,
+} from "./constants";
 import type { ListingAuthor, ListingRow, PaperStatus } from "./types";
 import { logger } from "./utils/logger";
 import { fetchWithRetry } from "./utils/retry";
 
+const PAPER_COUNT_REGEX = /out of (\d+)/;
 const LINGBUZZ_ID_REGEX = /\/lingbuzz\/(\d{6})/;
 const PERSON_USERNAME_REGEX = /\/_person\/(.*)/;
 
 /**
- * Gets the total paper count from the lingbuzz front page.
+ * Gets the total paper count from the listing's pagination text.
  */
 async function getPaperCount(): Promise<number> {
-  const res = await fetchWithRetry(BASE_URL);
+  const res = await fetchWithRetry(LISTING_URL);
   const html = await res.text();
   const document = new JSDOM(html).window.document;
 
-  const paperCountElement = document.body.querySelector("center > b > a");
-  if (!paperCountElement) {
-    throw new Error("Paper count element not found");
-  }
-
-  const textContent = paperCountElement.textContent || "";
-  const numbers = textContent.match(/\d+/g)?.map(Number) || [];
-  const paperCount = numbers.at(-1);
+  const pagination = document.querySelector(".further")?.textContent ?? "";
+  const paperCount = PAPER_COUNT_REGEX.exec(pagination)?.[1];
 
   if (!paperCount) {
     throw new Error("Paper count not found");
   }
 
-  return paperCount;
+  return Number.parseInt(paperCount, 10);
 }
 
 /**
@@ -38,21 +38,17 @@ export async function generateListingUrls(
   customLimit?: number
 ): Promise<string[]> {
   const limit = customLimit ?? (await getPaperCount());
+  const laterPages = Math.ceil(
+    Math.max(0, limit - FIRST_LISTING_PAGE_SIZE) / LISTING_PAGE_SIZE
+  );
 
-  const urls: string[] = [];
-  let start = 1;
-
-  while (start <= limit) {
-    urls.push(`${BASE_URL}/lingbuzz/_listing?start=${start}`);
-
-    if (start === 1) {
-      start = 31;
-    } else {
-      start += LISTING_PAGE_SIZE;
-    }
-  }
-
-  return urls;
+  return [
+    LISTING_URL,
+    ...Array.from(
+      { length: laterPages },
+      (_, i) => `${LISTING_URL}?page=${i + 2}`
+    ),
+  ];
 }
 
 /**
@@ -76,7 +72,7 @@ export function parseListingRow(row: HTMLTableRowElement): ListingRow | null {
     const author: ListingAuthor = {
       firstName: nameContent[1] || "",
       lastName: nameContent[0] || "",
-      authorUrl: a.href || "",
+      authorUrl: a.href ? new URL(a.href, BASE_URL).href : "",
       username: decodeURI(a.href).match(PERSON_USERNAME_REGEX)?.[1] || "",
     };
     authorsMap.set(index + 1, author);
@@ -111,23 +107,7 @@ export async function fetchListingPage(url: string): Promise<ListingRow[]> {
   const html = await res.text();
   const document = new JSDOM(html).window.document;
 
-  const tables = document.body.querySelectorAll("table");
-
-  let mainTable: Element | null = null;
-  for (const table of tables) {
-    const nested = table.querySelector("td > table");
-    if (nested?.querySelector(`a[href*="/lingbuzz/"]`)) {
-      mainTable = nested;
-      break;
-    }
-  }
-
-  if (!mainTable) {
-    logger.warn(`Main table not found on listing page: ${url}`);
-    return [];
-  }
-
-  const rows = mainTable.querySelectorAll("tr");
+  const rows = document.querySelectorAll("table.articles tr");
   const results: ListingRow[] = [];
 
   for (const row of rows) {
@@ -135,6 +115,11 @@ export async function fetchListingPage(url: string): Promise<ListingRow[]> {
     if (parsed) {
       results.push(parsed);
     }
+  }
+
+  // An empty page would look like "nothing new" and end the scrape as a success.
+  if (results.length === 0) {
+    throw new Error(`No papers found on listing page: ${url}`);
   }
 
   return results;

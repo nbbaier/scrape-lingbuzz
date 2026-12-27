@@ -179,8 +179,16 @@ async function main(): Promise<void> {
       );
     }
 
-    success = true;
     printStats();
+
+    // Usually means the site's HTML changed, so don't record a success.
+    if (stats.failed > 0 && stats.fullScrapes === 0) {
+      throw new Error(
+        `All ${stats.failed} attempted papers failed to scrape; the site's HTML may have changed`
+      );
+    }
+
+    success = true;
   } catch (error) {
     errorMessage = error instanceof Error ? error.message : String(error);
     throw error;

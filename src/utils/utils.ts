@@ -2,9 +2,8 @@ import fs from "node:fs";
 import { JSDOM } from "jsdom";
 import {
   BASE_URL,
-  PAGINATION_FIRST_START,
-  PAGINATION_INCREMENT,
-  PAGINATION_SECOND_START,
+  FIRST_PAGE_SIZE,
+  PAGE_SIZE,
   PAPERS_FILE_PATH,
 } from "../constants";
 import type { Article, Author, Paper } from "../types";
@@ -12,6 +11,7 @@ import { logger } from "./logger";
 import { fetchWithRetry } from "./retry";
 
 const PERSON_USERNAME_REGEX = /\/_person\/(.*)/;
+const PAPER_COUNT_REGEX = /out of (\d+)/;
 const LINGBUZZ_ID_REGEX = /\/lingbuzz\/(\d{6})/;
 
 /**
@@ -27,50 +27,37 @@ export async function getPaperHtml(id: string): Promise<string> {
   return res.text();
 }
 
-export async function getPaperCount(BASE_URL: string): Promise<number> {
-  const res = await fetch(BASE_URL);
+export async function getPaperCount(listingUrl: string): Promise<number> {
+  const res = await fetchWithRetry(listingUrl);
   const html = await res.text();
   const document = new JSDOM(html).window.document;
 
-  const paperCountElement = document.body.querySelector("center > b > a");
-
-  if (!paperCountElement) {
-    logger.error("Paper count element not found");
-    process.exit(1);
-  }
-
-  const textContent = paperCountElement.textContent || "";
-  const numbers: number[] = textContent.match(/\d+/g)?.map(Number) || [];
-  const paperCount = numbers.at(-1);
+  const pagination = document.querySelector(".further")?.textContent ?? "";
+  const paperCount = PAPER_COUNT_REGEX.exec(pagination)?.[1];
 
   if (!paperCount) {
-    logger.error("Paper count not found");
-    process.exit(1);
+    throw new Error("Paper count not found");
   }
 
-  return paperCount;
+  return Number.parseInt(paperCount, 10);
 }
 
 export async function generateUrls(
-  baseURL: string,
+  listingUrl: string,
   customLimit?: number
 ): Promise<string[]> {
-  const limit = customLimit || (await getPaperCount(baseURL));
+  const limit = customLimit || (await getPaperCount(listingUrl));
+  const laterPages = Math.ceil(
+    Math.max(0, limit - FIRST_PAGE_SIZE) / PAGE_SIZE
+  );
 
-  const urls: string[] = [];
-  let start = PAGINATION_FIRST_START;
-
-  while (start <= limit) {
-    urls.push(`${baseURL}/lingbuzz/_listing?start=${start}`);
-
-    if (start === PAGINATION_FIRST_START) {
-      start = PAGINATION_SECOND_START;
-    } else {
-      start += PAGINATION_INCREMENT;
-    }
-  }
-
-  return urls;
+  return [
+    listingUrl,
+    ...Array.from(
+      { length: laterPages },
+      (_, i) => `${listingUrl}?page=${i + 2}`
+    ),
+  ];
 }
 
 export async function getPageRows(url: string): Promise<HTMLTableRowElement[]> {
@@ -78,20 +65,11 @@ export async function getPageRows(url: string): Promise<HTMLTableRowElement[]> {
   const html = await res.text();
   const document = new JSDOM(html).window.document;
 
-  const mainTable = document.body
-    .querySelectorAll("table")[2]
-    .querySelector("td > table");
-
-  if (!mainTable) {
-    logger.error("Main table not found");
-    process.exit(1);
-  }
-
-  const rows = mainTable.querySelectorAll("tr");
+  const rows =
+    document.querySelectorAll<HTMLTableRowElement>("table.articles tr");
 
   if (rows.length === 0) {
-    logger.error("No rows found in the main table");
-    process.exit(1);
+    throw new Error(`No articles found on listing page: ${url}`);
   }
 
   return Array.from(rows);
