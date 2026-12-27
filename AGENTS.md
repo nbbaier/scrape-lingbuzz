@@ -51,11 +51,11 @@ first failure, so there is no need to append `; echo "EXIT: $?"`.
 The scraper operates in two modes:
 
 1. **Initial scrape** (when `papers.json` is empty):
-   - Determines the newest paper ID from the front page
+   - Determines the newest paper ID from the "All the Buzz" listing (`/lingbuzz/buzz`), which has every paper; the front page leaves some out
    - Scrapes all papers from ID 2 to the newest ID
 
 2. **Incremental scrape** (default):
-   - Compares front page IDs against existing `papers.json`
+   - Compares the IDs on the first listing page against existing `papers.json`
    - Only scrapes new papers not yet in the database
 
 ### Key Components
@@ -63,25 +63,25 @@ The scraper operates in two modes:
 **Entry point** (`src/index.ts`):
 
 - Loads existing papers from `papers.json`
-- Calls `newIds()` to detect new papers on the front page
+- Calls `newIds()` to detect new papers in the listing
 - Scrapes papers in chunks of 5 concurrently using `mapWithConcurrency()`
 - Merges new papers with existing data, strips control characters, and writes to `papers.json`
 
 **ID detection** (`src/new-ids.ts`):
 
-- `getFrontPageIds()`: Scrapes the front page table to extract all visible paper IDs
-- `newestId()`: Returns the highest ID from the front page
-- `newIds()`: Compares front page IDs with existing papers to find new ones
+- `getListedIds()`: Extracts the paper IDs from the first page of the listing; throws if there are none
+- `newestId()`: Returns the highest listed ID
+- `newIds()`: Compares listed IDs with existing papers to find new ones
 
 **Main Parsing Logic** (`src/parsing.ts`):
 
 - `parsePaper()`: Orchestrates the parsing of a single paper's HTML
 - `normalizeText()`: Strips control characters and converts double quotes to single quotes
-- `extractRawAbstract()`: Extracts the abstract text from specific DOM nodes
+- `extractRawAbstract()`: Extracts the abstract text from the `.abstract` element (absent when a paper has no abstract)
 
 **HTML parsing helpers** (`src/parsing-helpers.ts`):
 
-- `parseCenterElement()`: Extracts title, authors, and date from the `<center>` element
+- `parseHeading()`: Extracts title, authors, and date from the `.heading` element
 - `parseTable()`: Parses the metadata table into a key-value map
 - `parseAbstract()`: Cleans abstract text by normalizing whitespace
 
@@ -128,11 +128,12 @@ Used by the alternative scraper in `src/get-articles.ts` for listing view parsin
 
 ### HTML Parsing Strategy
 
-The lingbuzz website has fragile HTML structure that relies on:
+The scraper depends on these parts of the lingbuzz HTML (redesigned in December 2026):
 
-- Table index positions (e.g., `querySelectorAll("table")[2]`)
-- DOM node indexing (e.g., `childNodes[5]` for the abstract)
-- Specific selector paths (e.g., `body > center`, `body > table`)
+- Listing pages: `table.articles`, with the total paper count in `.further`
+- Paper pages: `.heading`, `.abstract`, and the metadata in `body > table`
+
+A run fails if the listing has no papers, or if new papers are found but none can be scraped. Real pages are saved in `packages/scraper/tests/fixtures/` and used by the tests for both scrapers; refresh them when the site changes.
 
 When the scraper fails, these hardcoded selectors in `src/parsing.ts` and `src/parsing-helpers.ts` are the first place to check.
 

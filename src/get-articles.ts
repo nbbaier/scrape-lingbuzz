@@ -1,5 +1,5 @@
 import { write } from "bun";
-import { BASE_URL, CHUNK_SIZE } from "./constants";
+import { CHUNK_SIZE, LISTING_URL } from "./constants";
 import type { Article } from "./types";
 import {
   chunkArray,
@@ -8,7 +8,7 @@ import {
   getPageRows,
 } from "./utils/utils";
 
-const pagesToScrape = await generateUrls(BASE_URL);
+const pagesToScrape = await generateUrls(LISTING_URL);
 const allArticles: Article[] = [];
 
 const chunks = chunkArray(pagesToScrape, CHUNK_SIZE);
