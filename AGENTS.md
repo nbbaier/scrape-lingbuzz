@@ -2,7 +2,12 @@
 
 ## Project Overview
 
-This is an automated web scraper for the lingbuzz linguistics paper archive (https://ling.auf.net/lingbuzz). It runs on a GitHub Actions schedule (every 8 hours) to scrape new paper metadata and store it in `papers.json`.
+This is a Bun workspace that scrapes the lingbuzz linguistics paper archive (https://ling.auf.net/lingbuzz). It has two generations:
+
+- **Legacy scraper** (root `src/`): a GitHub Actions workflow runs every 8 hours and scrapes new paper metadata into `papers.json`. Scheduled for retirement once `@lingbuzz/scraper` has proven parity (see `docs/VISION.md`, "Scraper transition").
+- **Current system**: `packages/scraper` persists papers into the Turso database through `packages/db`, and `apps/api` serves them from Cloudflare Workers.
+
+New work should target the workspaces, not the legacy scraper.
 
 ## Runtime
 
@@ -14,14 +19,24 @@ bun run src/index.ts
 
 ## Common Commands
 
-### Running the scraper
+### Running the scrapers
 
 ```bash
-# Main scraper (default entry point)
+# Legacy scraper (papers.json; the entry point the GitHub Actions workflow uses)
 bun run src/index.ts
 
-# Alternative entry point for article listing
+# Legacy article-listing scraper (writes articles.json)
 bun run src/get-articles.ts
+
+# Workspace scraper (persists into Turso via @lingbuzz/db)
+bun run scrape
+
+# API on Wrangler dev (needs .env with Turso + Workers bindings)
+bun run api:dev
+
+# Drizzle migrations (packages/db)
+bun run db:generate
+bun run db:migrate
 ```
 
 ### Code quality
@@ -46,6 +61,15 @@ at a time: it is one tool call instead of nine, and it exits non-zero on the
 first failure, so there is no need to append `; echo "EXIT: $?"`.
 
 ## Code Architecture
+
+### Repository layout
+
+Bun workspaces (`packages/*`, `apps/*`):
+
+- `packages/db` (`@lingbuzz/db`): drizzle-orm schema and queries over `@libsql/client` (Turso, `TURSO_DATABASE_URL`). Migrations live in `packages/db/migrations` (drizzle-kit; excluded from lint).
+- `packages/scraper` (`@lingbuzz/scraper`): the current pipeline — listing → classification → DB persistence, with author-profile enrichment.
+- `apps/api` (`@lingbuzz/api`): hono API deployed to Cloudflare Workers; bindings for Vectorize and Workers AI, DB access via drizzle.
+- Root `src/`: the legacy papers.json scraper, described below.
 
 ### Scraping Flow
 
@@ -102,7 +126,7 @@ The scraper operates in two modes:
 - `loadPapers()` (`utils.ts`): Loads existing papers.json (creates empty file if missing)
 - `updatePapers()` (`utils.ts`): Merges new papers into existing data without duplicates
 - `mapWithConcurrency()` (`utils.ts`): Generic utility for concurrent execution in chunks
-- `logger` (`logger.ts`): Winston-based logger for consistent output
+- `logger` (`logger.ts`): hand-rolled structured logger (no external logging library)
 - `withRetry()` (`retry.ts`): Wrapper for retrying failed operations with exponential backoff
 
 ### Data Models
@@ -127,6 +151,37 @@ The scraper operates in two modes:
 **Article type** (from `src/schemas.ts`):
 Used by the alternative scraper in `src/get-articles.ts` for listing view parsing.
 
+### Current system (workspaces)
+
+**Scraper pipeline** (`packages/scraper/src/`):
+
+- `index.ts`: main run — generates listing URLs, tracks the run in `sync_runs` (`startSyncRun`/`finishSyncRun`), processes each page in order (incremental mode stops at the first page with no actionable rows)
+- `listing.ts`: `generateListingUrls()` (paginates with `FIRST_LISTING_PAGE_SIZE`/`LISTING_PAGE_SIZE`), `fetchListingPage()`, `parseListingRow()`
+- `detect.ts`: `classifyRows()` compares each row against the DB to decide `new` / `update-version` / `skip`
+- `persist.ts`: `persistPaper()` inserts paper, keywords, authors and relation rows with conflict handling; `author-fetcher.ts` enriches authors from their profile pages
+- Everything DB-touching imports from `@lingbuzz/db`
+
+**Database** (`packages/db/src/`):
+
+- `schema/index.ts`: drizzle tables — `papers`, `authors`, `keywords`, `authorsToPapers`, `keywordsToPapers`, `syncRuns`; `shared-cols.ts` holds shared columns (`rowCreatedAt` with `$defaultFn`); `relations.ts` holds drizzle relations
+- `queries/`: `select.ts`, `insert.ts` (with `buildConflictUpdateColumns` for upserts), `search.ts` (FTS5 full-text with `SearchSyntaxError`), `sync.ts`, `query-utils.ts`
+- `client.ts`: `createDb()` builds the drizzle client from env; `trigger.ts` exports a drizzle `Trigger` (author timestamp)
+- Schema changes: `bun run db:generate` then `bun run db:migrate`; never hand-edit `migrations/`
+
+**API** (`apps/api/src/`):
+
+- `index.ts`: hono app wiring the routes and middleware
+- `routes/`: `papers.ts`, `authors.ts`, `search.ts` (FTS5), `semantic.ts` (Workers AI embed → Vectorize query), `sync.ts` (latest sync run), `admin.ts` (bearer-auth via `ADMIN_TOKEN`, triggers embedding upserts)
+- `types.ts`: shared `Variables` for the typed hono context
+
+### Known drift between the two scrapers
+
+Root `src/` and `packages/scraper/src/` contain near-duplicate helpers, and `docs/VISION.md` schedules the legacy copy for deletion, so do not invest in merging them:
+
+- Byte-identical: `utils/retry.ts`, `utils/logger.ts`, `parsing-helpers.ts` (comment-only differences)
+- Legitimately diverged: `schemas.ts`, `types.ts`, `constants.ts` (papers.json/Article shapes vs DB shapes; root keeps `PAPER_ID_START` and first-page logic the workspace doesn't need)
+- **One behavioral drift**: `split-keywords.ts` — the workspace copy splits on `[,;]`, root splits on `,` only. The legacy copy is frozen mid-parity-window; changing it would alter `papers.json` output and break parity comparison. The fix lands naturally when the legacy scraper is deleted.
+
 ### HTML Parsing Strategy
 
 The scraper depends on these parts of the lingbuzz HTML (redesigned in December 2026):
@@ -136,7 +191,7 @@ The scraper depends on these parts of the lingbuzz HTML (redesigned in December 
 
 A run fails if the listing has no papers, or if new papers are found but none can be scraped. Real pages are saved in `packages/scraper/tests/fixtures/` and used by the tests for both scrapers; refresh them when the site changes.
 
-When the scraper fails, these hardcoded selectors in `src/parsing.ts` and `src/parsing-helpers.ts` are the first place to check.
+When the scraper fails, these hardcoded selectors in `src/parsing.ts` and `src/parsing-helpers.ts` — and their workspace copies (`packages/scraper/src/paper-parser.ts`, `parsing-helpers.ts`, `listing.ts`) — are the first place to check.
 
 ### Data Cleaning
 
