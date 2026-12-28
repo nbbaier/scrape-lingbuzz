@@ -11,7 +11,7 @@ export async function fetchAuthorProfile(authorUrl: string): Promise<{
 }> {
   const res = await fetchWithRetry(authorUrl);
   const html = await res.text();
-  const document = new JSDOM(html).window.document;
+  const { document } = new JSDOM(html).window;
 
   const email =
     document

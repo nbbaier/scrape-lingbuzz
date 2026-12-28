@@ -44,6 +44,7 @@ bun run verify
 Prefer `bun run verify` over running the lint, typecheck and test commands one
 at a time: it is one tool call instead of nine, and it exits non-zero on the
 first failure, so there is no need to append `; echo "EXIT: $?"`.
+
 ## Code Architecture
 
 ### Scraping Flow

@@ -1,13 +1,12 @@
+import type { Db } from "@lingbuzz/db";
+import { selectLatestSyncRun } from "@lingbuzz/db/queries/sync";
+import { Hono } from "hono";
 import { beforeEach, describe, expect, test, vi } from "vitest";
+import syncRoute from "../src/routes/sync";
 
 vi.mock("@lingbuzz/db/queries/sync", () => ({
   selectLatestSyncRun: vi.fn(),
 }));
-
-import type { Db } from "@lingbuzz/db";
-import { selectLatestSyncRun } from "@lingbuzz/db/queries/sync";
-import { Hono } from "hono";
-import syncRoute from "../src/routes/sync";
 
 const mockSelectLatestSyncRun = vi.mocked(selectLatestSyncRun);
 

@@ -69,7 +69,7 @@ metadata **including download counts over time**, which the DB does not store.
 This is the raw material for a future trends/stats feature. Tag the final
 legacy commit (`legacy/json-scraper-final`); delete the ~25 orphaned bot
 branches (`perf-*`, `jules-*`, `optimize-*`). If repo size ever becomes a real
-problem, mine the snapshots into a DB table *before* any history pruning.
+problem, mine the snapshots into a DB table _before_ any history pruning.
 
 ## Sibling repo wind-down
 

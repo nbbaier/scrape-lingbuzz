@@ -9,7 +9,7 @@ const readFixture = (name: string): string =>
     "utf-8"
   );
 
-const FULL_ABSTRACT_REGEX = /^This squib addresses .* they embed\.$/;
+const FULL_ABSTRACT_REGEX = /^This squib addresses .* they embed\.$/u;
 
 describe("parsePaper", () => {
   test("parses a real paper page", () => {

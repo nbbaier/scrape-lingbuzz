@@ -42,6 +42,7 @@ admin.post("/embed", async (c) => {
     try {
       const texts = batch.map((p) => `${p.paperTitle}. ${p.abstract ?? ""}`);
 
+      // biome-ignore lint/performance/noAwaitInLoops: batches are embedded sequentially on purpose to bound Workers AI request rate and isolate per-batch failures
       const embeddingResponse = await c.env.AI.run(
         "@cf/baai/bge-base-en-v1.5",
         { text: texts }

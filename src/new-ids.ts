@@ -5,7 +5,7 @@ import { logger } from "./utils/logger";
 import { fetchWithRetry } from "./utils/retry";
 import { loadPapers } from "./utils/utils";
 
-const LINGBUZZ_ID_REGEX = /\/lingbuzz\/(\d{6})/;
+const LINGBUZZ_ID_REGEX = /\/lingbuzz\/(?<lingbuzzId>\d{6})/u;
 
 /**
  * Retrieves the paper IDs on the first page of the "All the Buzz" listing.
@@ -16,7 +16,7 @@ const LINGBUZZ_ID_REGEX = /\/lingbuzz\/(\d{6})/;
 async function getListedIds(): Promise<number[]> {
   const res = await fetchWithRetry(LISTING_URL);
   const html = await res.text();
-  const document = new JSDOM(html).window.document;
+  const { document } = new JSDOM(html).window;
 
   const table = document.querySelector("table.articles");
   if (!table) {

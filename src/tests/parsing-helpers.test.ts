@@ -48,7 +48,7 @@ describe("parseTable", () => {
 				</body>
 			</html>
 		`;
-    const document = new JSDOM(html).window.document;
+    const { document } = new JSDOM(html).window;
     const result = parseTable(document);
 
     expect(result.get("keywords")).toBe("syntax, semantics");
@@ -58,7 +58,7 @@ describe("parseTable", () => {
 
   test("returns empty map when table is missing", () => {
     const html = "<html><body><div>No table</div></body></html>";
-    const document = new JSDOM(html).window.document;
+    const { document } = new JSDOM(html).window;
     const result = parseTable(document);
 
     expect(result.size).toBe(0);
@@ -75,7 +75,7 @@ describe("parseTable", () => {
 				</body>
 			</html>
 		`;
-    const document = new JSDOM(html).window.document;
+    const { document } = new JSDOM(html).window;
     const result = parseTable(document);
 
     expect(result.size).toBe(1);
@@ -92,7 +92,7 @@ describe("parseTable", () => {
 				</body>
 			</html>
 		`;
-    const document = new JSDOM(html).window.document;
+    const { document } = new JSDOM(html).window;
     const result = parseTable(document);
 
     expect(result.get("format")).toBe("PDF");
@@ -108,7 +108,7 @@ describe("parseTable", () => {
 				</body>
 			</html>
 		`;
-    const document = new JSDOM(html).window.document;
+    const { document } = new JSDOM(html).window;
     const result = parseTable(document);
 
     expect(result.get("key")).toBe("value");

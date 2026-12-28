@@ -1,12 +1,7 @@
 import { eq, inArray, isNull } from "drizzle-orm";
 import type { Db } from "../client";
-import {
-  type authors,
-  authorsToPapers,
-  keywords,
-  keywordsToPapers,
-  papers,
-} from "../schema";
+import type { authors } from "../schema";
+import { authorsToPapers, keywords, keywordsToPapers, papers } from "../schema";
 import { removeTimeColumns } from "./query-utils";
 
 export type SelectPaper = typeof papers.$inferSelect;
@@ -34,14 +29,14 @@ export async function selectAuthors(
 
 export async function selectAuthorByUsername(db: Db, username: string) {
   const result = await db.query.authors.findFirst({
-    where: (authors, { eq }) => eq(authors.username, username),
+    where: (table, ops) => ops.eq(table.username, username),
   });
   return result;
 }
 
 export async function selectAuthorByEmail(db: Db, email: string) {
   const result = await db.query.authors.findFirst({
-    where: (authors, { eq }) => eq(authors.email, email),
+    where: (table, ops) => ops.eq(table.email, email),
   });
   return result;
 }
@@ -63,7 +58,7 @@ export async function selectKeywords(
 
 export async function selectKeywordId(db: Db, keyword: string) {
   const result = await db.query.keywords.findFirst({
-    where: (keywords, { eq }) => eq(keywords.keyword, keyword),
+    where: (table, ops) => ops.eq(table.keyword, keyword),
   });
   return result?.keywordId;
 }
@@ -95,7 +90,7 @@ export async function selectPapers(db: Db, { limit }: { limit?: number } = {}) {
 
 export async function selectPaperByLingbuzzId(db: Db, lingbuzzId: string) {
   const result = await db.query.papers.findFirst({
-    where: (papers, { eq }) => eq(papers.lingbuzzId, lingbuzzId),
+    where: (table, ops) => ops.eq(table.lingbuzzId, lingbuzzId),
     with: {
       authorsToPapers: {
         columns: { authorPosition: true },

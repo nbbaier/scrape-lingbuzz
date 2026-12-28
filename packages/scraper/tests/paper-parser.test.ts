@@ -6,7 +6,7 @@ import { parsePaperPage } from "../src/paper-parser";
 const readFixture = (name: string): string =>
   readFileSync(new URL(`./fixtures/${name}`, import.meta.url), "utf-8");
 
-const FULL_ABSTRACT_REGEX = /^This squib addresses .* they embed\.$/;
+const FULL_ABSTRACT_REGEX = /^This squib addresses .* they embed\.$/u;
 
 describe("parsePaperPage", () => {
   test("parses a real paper page", () => {

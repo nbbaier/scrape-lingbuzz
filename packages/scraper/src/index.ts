@@ -1,7 +1,9 @@
-import { createDb, type Db } from "@lingbuzz/db";
+import type { Db } from "@lingbuzz/db";
+import { createDb } from "@lingbuzz/db";
 import { finishSyncRun, insertSyncRunStart } from "@lingbuzz/db/queries/sync";
 import { CHUNK_SIZE } from "./constants";
-import { classifyRows, type ScrapeAction } from "./detect";
+import type { ScrapeAction } from "./detect";
+import { classifyRows } from "./detect";
 import { fetchListingPage, generateListingUrls } from "./listing";
 import { parsePaperPage } from "./paper-parser";
 import { persistPaper } from "./persist";
@@ -35,7 +37,7 @@ const stats: ScrapeStats = {
  */
 async function processAction(db: Db, action: ScrapeAction): Promise<void> {
   if (action.action === "skip") {
-    stats.skipped++;
+    stats.skipped += 1;
     return;
   }
 
@@ -49,20 +51,20 @@ async function processAction(db: Db, action: ScrapeAction): Promise<void> {
 
       if (!paper) {
         logger.warn(`Could not parse paper ${row.paperId}`);
-        stats.failed++;
+        stats.failed += 1;
         return;
       }
 
       await persistPaper(db, paper, row.authors);
-      stats.fullScrapes++;
+      stats.fullScrapes += 1;
       logger.info(`Scraped and persisted paper ${row.paperId}`);
     } else if (action.action === "update-version") {
       // TODO: fetch detail page and update version-specific fields
-      stats.versionUpdates++;
+      stats.versionUpdates += 1;
       logger.info(`Version update for paper ${row.paperId} (stub)`);
     }
   } catch (error) {
-    stats.failed++;
+    stats.failed += 1;
     logger.error(`Failed to process paper ${row.paperId}`, error);
   }
 }
@@ -136,13 +138,13 @@ async function main(): Promise<void> {
 
   logger.info(`Starting scraper in ${fullMode ? "full" : "incremental"} mode`);
 
-  const url = process.env.TURSO_DATABASE_URL;
-  if (!url) {
+  const tursoUrl = process.env.TURSO_DATABASE_URL;
+  if (!tursoUrl) {
     throw new Error("TURSO_DATABASE_URL environment variable is required");
   }
 
   const db = createDb({
-    url,
+    url: tursoUrl,
     authToken: process.env.TURSO_AUTH_TOKEN,
   });
 
@@ -156,11 +158,12 @@ async function main(): Promise<void> {
     logger.info(`Generated ${urls.length} listing page URLs`);
 
     for (const url of urls) {
+      // biome-ignore lint/performance/noAwaitInLoops: pages must be scraped in order; incremental mode stops at the first page with no actionable rows
       const rows = await fetchListingPage(url);
       const actions = await classifyRows(db, rows);
 
       const actionable = actions.filter((a) => a.action !== "skip");
-      stats.pagesProcessed++;
+      stats.pagesProcessed += 1;
       stats.papersSeen += rows.length;
 
       if (!fullMode && actionable.length === 0) {

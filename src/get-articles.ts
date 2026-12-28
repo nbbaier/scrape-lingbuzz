@@ -22,6 +22,7 @@ for (const chunk of chunks) {
       .filter((article): article is Article => article !== null);
   });
 
+  // biome-ignore lint/performance/noAwaitInLoops: chunks cap concurrent page requests at CHUNK_SIZE
   const results = await Promise.all(chunkPromises);
   for (const articles of results) {
     allArticles.push(...articles);

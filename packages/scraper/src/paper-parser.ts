@@ -1,19 +1,15 @@
 import { JSDOM } from "jsdom";
 import { BASE_URL } from "./constants";
-import {
-  type PaperHeading,
-  parseAbstract,
-  parseHeading,
-  parseTable,
-} from "./parsing-helpers";
+import type { PaperHeading } from "./parsing-helpers";
+import { parseAbstract, parseHeading, parseTable } from "./parsing-helpers";
 import { ParsedPaperSchema } from "./schemas";
 import { splitKeywords } from "./split-keywords";
 import type { ParsedPaper } from "./types";
 import { logger } from "./utils/logger";
 
-const QUOTE_REGEX = /"/g;
-const WHITESPACE_REGEX = /\s+/g;
-const DOWNLOAD_COUNT_REGEX = /\d+/;
+const QUOTE_REGEX = /"/gu;
+const WHITESPACE_REGEX = /\s+/gu;
+const DOWNLOAD_COUNT_REGEX = /\d+/u;
 
 const stripControlChars = (value: string): string =>
   Array.from(value)
@@ -88,7 +84,7 @@ export function parsePaperPage(
   html: string,
   paperId: string
 ): ParsedPaper | null {
-  const document = new JSDOM(html).window.document;
+  const { document } = new JSDOM(html).window;
   const pageTitle = document.querySelector("title")?.textContent;
 
   if (pageTitle === "lingbuzz - archive of linguistics articles") {

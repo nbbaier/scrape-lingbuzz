@@ -10,9 +10,9 @@ import type { Article, Author, Paper } from "../types";
 import { logger } from "./logger";
 import { fetchWithRetry } from "./retry";
 
-const PERSON_USERNAME_REGEX = /\/_person\/(.*)/;
-const PAPER_COUNT_REGEX = /out of (\d+)/;
-const LINGBUZZ_ID_REGEX = /\/lingbuzz\/(\d{6})/;
+const PERSON_USERNAME_REGEX = /\/_person\/(?<username>.*)/u;
+const PAPER_COUNT_REGEX = /out of (?<count>\d+)/u;
+const LINGBUZZ_ID_REGEX = /\/lingbuzz\/(?<lingbuzzId>\d{6})/u;
 
 /**
  * Asynchronous function that retrieves HTML content for a specified paper ID.
@@ -30,7 +30,7 @@ export async function getPaperHtml(id: string): Promise<string> {
 export async function getPaperCount(listingUrl: string): Promise<number> {
   const res = await fetchWithRetry(listingUrl);
   const html = await res.text();
-  const document = new JSDOM(html).window.document;
+  const { document } = new JSDOM(html).window;
 
   const pagination = document.querySelector(".further")?.textContent ?? "";
   const paperCount = PAPER_COUNT_REGEX.exec(pagination)?.[1];
@@ -63,7 +63,7 @@ export async function generateUrls(
 export async function getPageRows(url: string): Promise<HTMLTableRowElement[]> {
   const res = await fetchWithRetry(url);
   const html = await res.text();
-  const document = new JSDOM(html).window.document;
+  const { document } = new JSDOM(html).window;
 
   const rows =
     document.querySelectorAll<HTMLTableRowElement>("table.articles tr");
@@ -83,9 +83,7 @@ export const extractArticlesFromRow = (
     return null;
   }
 
-  const authorCell = cells[0];
-  const pdfCell = cells[2];
-  const titleCell = cells[3];
+  const [authorCell, , pdfCell, titleCell] = cells;
   const authorsArray = Array.from(authorCell.querySelectorAll("a")).entries();
   const authors: Author[] = [];
   const authorsMap = new Map<number, Author>();
@@ -138,7 +136,7 @@ export async function loadPapers(
     return JSON.parse(await fs.promises.readFile(papersFilePath, "utf-8"));
   } catch (error) {
     logger.error("Failed to load papers:", error);
-    throw new Error("Error loading papers data");
+    throw new Error("Error loading papers data", { cause: error });
   }
 }
 
@@ -206,6 +204,7 @@ export async function mapWithConcurrency<T, R>(
 
   for (const [index, item] of items.entries()) {
     if (executing.size >= concurrency) {
+      // biome-ignore lint/performance/noAwaitInLoops: this await throttles the worker pool to the requested concurrency
       await Promise.race(executing);
     }
 

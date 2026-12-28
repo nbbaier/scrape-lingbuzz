@@ -4,7 +4,7 @@ export interface PaperHeading {
   title: string;
 }
 
-const LEADING_COMMA_REGEX = /^\s*,\s*/;
+const LEADING_COMMA_REGEX = /^\s*,\s*/u;
 
 /**
  * Parses the heading of a paper page: the title is in an `h1`, each author is
@@ -56,7 +56,7 @@ export function parseTable(document: Document): Map<string, string> {
     if (cells.length >= 2) {
       const key = (cells[0] ?? "").replace(":", "").trim();
       const value = cells[1] || "";
-      const normalizedKey = key.toLowerCase().replace(/\s+/g, " ").trim();
+      const normalizedKey = key.toLowerCase().replace(/\s+/gu, " ").trim();
       tableDataMap.set(normalizedKey, value);
     }
   }
@@ -73,8 +73,8 @@ export function parseTable(document: Document): Map<string, string> {
  */
 export function parseAbstract(rawAbstract: string): string {
   return rawAbstract
-    .replace(/"/g, "'")
-    .replace(/\n/g, " ")
-    .replace(/\s+/g, " ")
+    .replace(/"/gu, "'")
+    .replace(/\n/gu, " ")
+    .replace(/\s+/gu, " ")
     .trim();
 }

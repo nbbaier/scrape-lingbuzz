@@ -16,8 +16,9 @@ export async function withRetry<T>(
 ): Promise<T> {
   let lastError: Error | undefined;
 
-  for (let attempt = 0; attempt <= maxRetries; attempt++) {
+  for (let attempt = 0; attempt <= maxRetries; attempt += 1) {
     try {
+      // biome-ignore lint/performance/noAwaitInLoops: retries must wait for each attempt before scheduling the next
       return await fn();
     } catch (error) {
       lastError = error as Error;

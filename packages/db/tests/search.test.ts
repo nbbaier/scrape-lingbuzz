@@ -2,7 +2,8 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
-import { createDb, type Db } from "../src/client";
+import type { Db } from "../src/client";
+import { createDb } from "../src/client";
 import {
   rebuildFtsIndex,
   SearchSyntaxError,
@@ -225,6 +226,7 @@ describe.sequential("search queries", () => {
 
 async function setupBaseSchema(db: Db): Promise<void> {
   for (const statement of BASE_SCHEMA_STATEMENTS) {
+    // biome-ignore lint/performance/noAwaitInLoops: schema statements must run in order
     await runStatement(db, statement);
   }
 }
@@ -237,6 +239,7 @@ async function applyFtsMigration(db: Db): Promise<void> {
     .filter((statement) => statement.length > 0);
 
   for (const statement of statements) {
+    // biome-ignore lint/performance/noAwaitInLoops: migration statements must run in order
     await runStatement(db, statement);
   }
 }

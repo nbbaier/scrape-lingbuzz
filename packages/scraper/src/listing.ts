@@ -9,9 +9,9 @@ import type { ListingAuthor, ListingRow, PaperStatus } from "./types";
 import { logger } from "./utils/logger";
 import { fetchWithRetry } from "./utils/retry";
 
-const PAPER_COUNT_REGEX = /out of (\d+)/;
-const LINGBUZZ_ID_REGEX = /\/lingbuzz\/(\d{6})/;
-const PERSON_USERNAME_REGEX = /\/_person\/(.*)/;
+const PAPER_COUNT_REGEX = /out of (?<count>\d+)/u;
+const LINGBUZZ_ID_REGEX = /\/lingbuzz\/(?<lingbuzzId>\d{6})/u;
+const PERSON_USERNAME_REGEX = /\/_person\/(?<username>.*)/u;
 
 /**
  * Gets the total paper count from the listing's pagination text.
@@ -19,7 +19,7 @@ const PERSON_USERNAME_REGEX = /\/_person\/(.*)/;
 async function getPaperCount(): Promise<number> {
   const res = await fetchWithRetry(LISTING_URL);
   const html = await res.text();
-  const document = new JSDOM(html).window.document;
+  const { document } = new JSDOM(html).window;
 
   const pagination = document.querySelector(".further")?.textContent ?? "";
   const paperCount = PAPER_COUNT_REGEX.exec(pagination)?.[1];
@@ -105,7 +105,7 @@ export async function fetchListingPage(url: string): Promise<ListingRow[]> {
   logger.info(`Fetching listing page: ${url}`);
   const res = await fetchWithRetry(url);
   const html = await res.text();
-  const document = new JSDOM(html).window.document;
+  const { document } = new JSDOM(html).window;
 
   const rows = document.querySelectorAll("table.articles tr");
   const results: ListingRow[] = [];

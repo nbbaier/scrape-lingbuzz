@@ -2,7 +2,8 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
-import { createDb, type Db } from "../src/client";
+import type { Db } from "../src/client";
+import { createDb } from "../src/client";
 import {
   finishSyncRun,
   insertSyncRunStart,

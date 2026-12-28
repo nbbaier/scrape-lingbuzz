@@ -31,6 +31,7 @@ async function setupFts5(): Promise<void> {
     .filter((statement) => statement.length > 0);
 
   for (const statement of statements) {
+    // biome-ignore lint/performance/noAwaitInLoops: migration statements must run in order
     await db.run(statement);
   }
 }

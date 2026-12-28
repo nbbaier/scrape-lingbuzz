@@ -28,6 +28,7 @@ export async function classifyRows(
       continue;
     }
 
+    // biome-ignore lint/performance/noAwaitInLoops: each row needs its DB lookup result to classify the next decision; keep load on the database sequential
     const existing = await selectPaperByLingbuzzId(db, row.paperId);
 
     if (existing) {

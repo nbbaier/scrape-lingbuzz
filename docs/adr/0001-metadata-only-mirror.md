@@ -9,4 +9,4 @@ posture toward the archive's host, carries zero copyright/author-consent
 ambiguity, and the existing schema already supports it. Consequence: search
 operates on abstracts and metadata, not full text, and paper availability
 depends on LingBuzz uptime — both accepted deliberately. Revisiting full-text
-*indexing* (never serving) is the plausible future exception.
+_indexing_ (never serving) is the plausible future exception.
