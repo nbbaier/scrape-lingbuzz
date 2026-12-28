@@ -18,7 +18,9 @@ const MAX_PAPERS = 500;
 const admin = new Hono<{ Bindings: Bindings; Variables: Variables }>();
 
 admin.use("*", async (c, next) => {
-  const auth = bearerAuth({ token: c.env.ADMIN_TOKEN });
+  const auth = bearerAuth<{ Bindings: Bindings; Variables: Variables }>({
+    token: c.env.ADMIN_TOKEN,
+  });
   await auth(c, next);
 });
 
