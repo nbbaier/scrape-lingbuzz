@@ -51,7 +51,7 @@ const BASE_SCHEMA_STATEMENTS = [
   )`,
 ] as const;
 
-describe.sequential("search queries", () => {
+describe("search queries", { concurrent: false }, () => {
   let context: TestContext;
 
   beforeEach(async () => {
