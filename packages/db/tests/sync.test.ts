@@ -30,7 +30,7 @@ interface TestContext {
   tempDir: string;
 }
 
-describe.sequential("sync run queries", () => {
+describe("sync run queries", { concurrent: false }, () => {
   let context: TestContext;
 
   beforeEach(async () => {
