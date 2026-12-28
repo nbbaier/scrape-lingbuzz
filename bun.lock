@@ -28,7 +28,7 @@
         "hono": "^4.7.0",
       },
       "devDependencies": {
-        "@cloudflare/workers-types": "^4.20260702.1",
+        "@cloudflare/workers-types": "^4.20250205.0",
         "@types/node": "^26.1.0",
         "vitest": "^4.0.18",
         "wrangler": "^4.0.0",
