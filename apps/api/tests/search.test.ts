@@ -1,7 +1,15 @@
+import type { Db } from "@lingbuzz/db";
+import {
+  SearchSyntaxError,
+  searchPapers,
+  searchPapersCount,
+} from "@lingbuzz/db/queries/search";
+import { Hono } from "hono";
 import { beforeEach, describe, expect, test, vi } from "vitest";
+import searchRoute from "../src/routes/search";
 
 vi.mock("@lingbuzz/db/queries/search", () => {
-  class SearchSyntaxError extends Error {
+  class MockSearchSyntaxError extends Error {
     query: string;
 
     constructor(query: string, cause?: unknown) {
@@ -12,20 +20,11 @@ vi.mock("@lingbuzz/db/queries/search", () => {
   }
 
   return {
-    SearchSyntaxError,
+    SearchSyntaxError: MockSearchSyntaxError,
     searchPapers: vi.fn(),
     searchPapersCount: vi.fn(),
   };
 });
-
-import type { Db } from "@lingbuzz/db";
-import {
-  SearchSyntaxError,
-  searchPapers,
-  searchPapersCount,
-} from "@lingbuzz/db/queries/search";
-import { Hono } from "hono";
-import searchRoute from "../src/routes/search";
 
 const mockSearchPapers = vi.mocked(searchPapers);
 const mockSearchPapersCount = vi.mocked(searchPapersCount);

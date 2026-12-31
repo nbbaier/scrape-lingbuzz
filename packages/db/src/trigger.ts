@@ -57,7 +57,7 @@ const tab = sql`\t`;
 const space = sql` `;
 export const breakpoint = sql`--> statement-breakpoint`.append(newLine);
 
-const TRIGGER_NAME_PATTERN = /^[a-zA-Z_][a-zA-Z0-9_]*$/;
+const TRIGGER_NAME_PATTERN = /^[a-zA-Z_][a-zA-Z0-9_]*$/u;
 
 export class Trigger<
   TType extends TriggerType = TriggerType,

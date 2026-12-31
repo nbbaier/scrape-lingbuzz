@@ -1,5 +1,6 @@
 import type { ResultSet } from "@libsql/client";
-import { getTableColumns, type SQL, sql } from "drizzle-orm";
+import type { SQL } from "drizzle-orm";
+import { getTableColumns, sql } from "drizzle-orm";
 import type {
   IndexColumn,
   SQLiteColumn,
@@ -8,10 +9,10 @@ import type {
 } from "drizzle-orm/sqlite-core";
 import { snakeCase } from "text-snake-case";
 import type { Db } from "../client";
+import type { DatabaseTable } from "../schema/";
 import {
   authors,
   authorsToPapers,
-  type DatabaseTable,
   keywords,
   keywordsToPapers,
   papers,
@@ -25,14 +26,12 @@ export const buildConflictUpdateColumns = <
   columns: Q[]
 ) => {
   const cls = getTableColumns(table);
-  return columns.reduce(
-    (acc, column) => {
-      const colName = snakeCase(cls[column].name);
-      acc[column] = sql.raw(`excluded.${colName}`);
-      return acc;
-    },
-    {} as Record<Q, SQL>
-  );
+  const updates = {} as Record<Q, SQL>;
+  for (const column of columns) {
+    const colName = snakeCase(cls[column].name);
+    updates[column] = sql.raw(`excluded.${colName}`);
+  }
+  return updates;
 };
 
 type Paper = typeof papers.$inferSelect;

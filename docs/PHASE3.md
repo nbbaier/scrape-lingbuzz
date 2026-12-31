@@ -9,6 +9,7 @@ Phase 2 is complete: the scraper persists papers to Turso and the API serves pap
 Use a single denormalized FTS5 virtual table (`papers_fts`) that combines data from `papers`, `keywords` (via junction), and `authors` (via junction) into one searchable index. Keep it synchronized with SQLite triggers.
 
 Why this design:
+
 - One `MATCH` query can search all fields.
 - A regular FTS5 table (not contentless/external-content) supports `snippet()` and `highlight()`.
 - `porter unicode61` gives stemming plus Unicode support for linguistics terms.
@@ -33,16 +34,16 @@ CREATE VIRTUAL TABLE IF NOT EXISTS papers_fts USING fts5(
 
 ## Files to Create/Modify
 
-| File | Action | Purpose |
-|------|--------|---------|
-| `packages/db/migrations/<ts>_fts5_search.sql` | Create | FTS5 table + initial population + 11 sync triggers |
-| `packages/db/migrations/meta/_journal.json` | Modify | Append migration entry using next idx (`max(idx) + 1`), not a hardcoded idx |
-| `packages/db/src/queries/search.ts` | Create | `searchPapers`, `searchPapersCount`, `rebuildFtsIndex`, typed search error |
-| `packages/db/package.json` | Modify | Add `"./queries/search"` export and FTS scripts |
-| `packages/db/scripts/rebuild-fts.ts` | Create | Manual full reindex entrypoint (always present) |
-| `apps/api/src/routes/search.ts` | Modify | Replace stub with FTS5-backed endpoint |
-| root `package.json` | Modify | Add `db:rebuild-fts` convenience script |
-| `packages/db/scripts/setup-fts5.ts` | Create (fallback) | Only for environments where migration runner cannot apply FTS SQL |
+| File                                          | Action            | Purpose                                                                     |
+| --------------------------------------------- | ----------------- | --------------------------------------------------------------------------- |
+| `packages/db/migrations/<ts>_fts5_search.sql` | Create            | FTS5 table + initial population + 11 sync triggers                          |
+| `packages/db/migrations/meta/_journal.json`   | Modify            | Append migration entry using next idx (`max(idx) + 1`), not a hardcoded idx |
+| `packages/db/src/queries/search.ts`           | Create            | `searchPapers`, `searchPapersCount`, `rebuildFtsIndex`, typed search error  |
+| `packages/db/package.json`                    | Modify            | Add `"./queries/search"` export and FTS scripts                             |
+| `packages/db/scripts/rebuild-fts.ts`          | Create            | Manual full reindex entrypoint (always present)                             |
+| `apps/api/src/routes/search.ts`               | Modify            | Replace stub with FTS5-backed endpoint                                      |
+| root `package.json`                           | Modify            | Add `db:rebuild-fts` convenience script                                     |
+| `packages/db/scripts/setup-fts5.ts`           | Create (fallback) | Only for environments where migration runner cannot apply FTS SQL           |
 
 ---
 
@@ -98,27 +99,29 @@ FROM papers p;
 
 #### 1c. Sync Triggers (11 total)
 
-| Trigger | Fires On | Action |
-|---------|----------|--------|
-| `papers_fts_paper_insert` | AFTER INSERT on `papers` | Insert new FTS row (empty keywords/authors; junction/base triggers fill/refresh) |
-| `papers_fts_paper_update` | AFTER UPDATE on `papers` | Refresh the paper’s `title`/`abstract` + denormalized fields |
-| `papers_fts_paper_delete` | AFTER DELETE on `papers` | Remove row from FTS table |
-| `papers_fts_keyword_link_insert` | AFTER INSERT on `keywords_to_papers` | Recompute `keywords` for `NEW.paper_id` |
-| `papers_fts_keyword_link_update` | AFTER UPDATE on `keywords_to_papers` | Recompute `keywords` for both `OLD.paper_id` and `NEW.paper_id` when they differ |
-| `papers_fts_keyword_link_delete` | AFTER DELETE on `keywords_to_papers` | Recompute `keywords` for `OLD.paper_id` |
-| `papers_fts_author_link_insert` | AFTER INSERT on `authors_to_papers` | Recompute `authors` for `NEW.paper_id` |
-| `papers_fts_author_link_update` | AFTER UPDATE on `authors_to_papers` | Recompute `authors` for both `OLD.paper_id` and `NEW.paper_id` when they differ |
-| `papers_fts_author_link_delete` | AFTER DELETE on `authors_to_papers` | Recompute `authors` for `OLD.paper_id` |
-| `papers_fts_keyword_update` | AFTER UPDATE OF `keyword` on `keywords` | Recompute `keywords` for all linked papers |
-| `papers_fts_author_name_update` | AFTER UPDATE OF `first_name`,`last_name` on `authors` | Recompute `authors` for all linked papers |
+| Trigger                          | Fires On                                              | Action                                                                           |
+| -------------------------------- | ----------------------------------------------------- | -------------------------------------------------------------------------------- |
+| `papers_fts_paper_insert`        | AFTER INSERT on `papers`                              | Insert new FTS row (empty keywords/authors; junction/base triggers fill/refresh) |
+| `papers_fts_paper_update`        | AFTER UPDATE on `papers`                              | Refresh the paper’s `title`/`abstract` + denormalized fields                     |
+| `papers_fts_paper_delete`        | AFTER DELETE on `papers`                              | Remove row from FTS table                                                        |
+| `papers_fts_keyword_link_insert` | AFTER INSERT on `keywords_to_papers`                  | Recompute `keywords` for `NEW.paper_id`                                          |
+| `papers_fts_keyword_link_update` | AFTER UPDATE on `keywords_to_papers`                  | Recompute `keywords` for both `OLD.paper_id` and `NEW.paper_id` when they differ |
+| `papers_fts_keyword_link_delete` | AFTER DELETE on `keywords_to_papers`                  | Recompute `keywords` for `OLD.paper_id`                                          |
+| `papers_fts_author_link_insert`  | AFTER INSERT on `authors_to_papers`                   | Recompute `authors` for `NEW.paper_id`                                           |
+| `papers_fts_author_link_update`  | AFTER UPDATE on `authors_to_papers`                   | Recompute `authors` for both `OLD.paper_id` and `NEW.paper_id` when they differ  |
+| `papers_fts_author_link_delete`  | AFTER DELETE on `authors_to_papers`                   | Recompute `authors` for `OLD.paper_id`                                           |
+| `papers_fts_keyword_update`      | AFTER UPDATE OF `keyword` on `keywords`               | Recompute `keywords` for all linked papers                                       |
+| `papers_fts_author_name_update`  | AFTER UPDATE OF `first_name`,`last_name` on `authors` | Recompute `authors` for all linked papers                                        |
 
 Note:
+
 - Junction/base-table triggers should update only affected FTS columns (`keywords` or `authors`) where possible.
 - Use the same ordered subqueries as initial population so index text is stable.
 
 #### 1d. Update Migration Journal
 
 Add an entry to `packages/db/migrations/meta/_journal.json` using:
+
 - `idx`: current maximum + 1
 - `tag`: migration file tag
 - `version` and `breakpoints` fields matching existing entries
@@ -172,6 +175,7 @@ rebuildFtsIndex(): Promise<void>
 #### `rebuildFtsIndex()` Utility
 
 Manual full reindex sequence:
+
 1. `DELETE FROM papers_fts`
 2. `INSERT ... SELECT ...` (same statement used in initial population)
 3. `INSERT INTO papers_fts(papers_fts) VALUES('optimize')`
@@ -207,6 +211,7 @@ Optional fallback script:
 File: `apps/api/src/routes/search.ts`
 
 Replace the stub with:
+
 - Import `searchPapers`, `searchPapersCount`, and `SearchSyntaxError` from `@lingbuzz/db/queries/search`.
 - Parse `q` (required), `limit`, `offset`, `field`.
 - Validate `field` against `["all", "title", "abstract", "keywords", "authors"]`.
@@ -237,6 +242,7 @@ Replace the stub with:
 ```
 
 Error handling:
+
 - `400` for missing `q`
 - `400` for invalid `field`
 - `400` for invalid FTS syntax (`SearchSyntaxError`)
@@ -303,6 +309,7 @@ Stemming improves recall across morphological variants; `unicode61` handles non-
 8. API errors: verify `400` for missing `q`, invalid `field`, and invalid FTS syntax.
 9. Lint/type checks: run `bun run check`, `bun run typecheck`, `bun --filter @lingbuzz/db typecheck`, and `bun --filter @lingbuzz/api typecheck`.
 10. Regression tests:
-   - Add DB-level tests for search results/count/trigger-driven sync.
-   - Add API route tests for query parsing, validation, and response shape.
-   - Run existing scraper test suite to ensure no regressions.
+
+- Add DB-level tests for search results/count/trigger-driven sync.
+- Add API route tests for query parsing, validation, and response shape.
+- Run existing scraper test suite to ensure no regressions.

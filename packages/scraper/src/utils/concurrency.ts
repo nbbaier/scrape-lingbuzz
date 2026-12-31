@@ -24,6 +24,7 @@ export async function mapWithConcurrency<T, R>(
 
   for (const [index, item] of items.entries()) {
     if (executing.size >= concurrency) {
+      // biome-ignore lint/performance/noAwaitInLoops: this await throttles the worker pool to the requested concurrency
       await Promise.race(executing);
     }
 

@@ -36,8 +36,6 @@ app.route("/search", search);
 app.route("/admin", admin);
 app.route("/sync", sync);
 
-app.get("/", (c) => {
-  return c.json({ message: "lingbuzz API" });
-});
+app.get("/", (c) => c.json({ message: "lingbuzz API" }));
 
 export default app;

@@ -18,7 +18,7 @@ describe("withRetry", () => {
   test("retries on failure and eventually succeeds", async () => {
     let attempts = 0;
     const fn = vi.fn(() => {
-      attempts++;
+      attempts += 1;
       if (attempts < 3) {
         return Promise.reject(new Error("fail"));
       }
@@ -103,7 +103,7 @@ describe("fetchWithRetry", () => {
     const mockResponse = new Response("success", { status: 200 });
 
     setFetchMock(() => {
-      attempts++;
+      attempts += 1;
       if (attempts < 3) {
         return Promise.reject(new Error("Network error"));
       }
@@ -126,7 +126,7 @@ describe("fetchWithRetry", () => {
     const successResponse = new Response("success", { status: 200 });
 
     setFetchMock(() => {
-      attempts++;
+      attempts += 1;
       if (attempts < 2) {
         return Promise.resolve(errorResponse);
       }

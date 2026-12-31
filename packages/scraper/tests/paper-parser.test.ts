@@ -1,91 +1,77 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
 import { parsePaperPage } from "../src/paper-parser";
 
+// Real pages saved from the site
+const readFixture = (name: string): string =>
+  readFileSync(new URL(`./fixtures/${name}`, import.meta.url), "utf-8");
+
+const FULL_ABSTRACT_REGEX = /^This squib addresses .* they embed\.$/u;
+
 describe("parsePaperPage", () => {
-  test("successfully parses a valid paper HTML", () => {
-    const html = `
-      <!DOCTYPE html>
-      <html>
-      <head>
-        <title>Some Title - LingBuzz</title>
-      </head>
-      <body>
-        <center>
-          A Great Paper on Linguistics<br>
-          John Doe, Jane Smith<br>
-          January 2024
-        </center>
-        <table>
-          <tr><td>Published in:</td><td>Journal of Linguistics</td></tr>
-          <tr><td>keywords:</td><td>syntax, semantics, morphology</td></tr>
-          <tr><td>Downloaded:</td><td>42 times</td></tr>
-        </table>
-        <br>
-        <br>
-        This is the abstract text. It describes the paper.
-      </body>
-      </html>
-    `;
+  test("parses a real paper page", () => {
+    const result = parsePaperPage(readFixture("paper.html"), "010638");
 
-    const result = parsePaperPage(html, "001234");
-
-    expect(result).not.toBeNull();
-    expect(result?.lingbuzzId).toBe("001234");
-    expect(result?.title).toBe("A Great Paper on Linguistics");
-    expect(result?.date).toBe("January 2024");
-    expect(result?.publishedIn).toBe("Journal of Linguistics");
-    expect(result?.keywords).toEqual(["syntax", "semantics", "morphology"]);
-    expect(result?.abstract).toBe(
-      "This is the abstract text. It describes the paper."
+    expect(result?.title).toBe("What you see is not what you hear");
+    expect(result?.date).toBe("December 2026");
+    expect(result?.publishedIn).toBe(
+      "Glossa: a journal of general linguistics 11(1)"
     );
-    expect(result?.downloads).toBe(42);
-    expect(result?.paperUrl).toBe("https://ling.auf.net/lingbuzz/001234");
+    expect(result?.keywords).toEqual([
+      "perception",
+      "french",
+      "semantic objects",
+      "syntactic size",
+      "syntax",
+      "semantics",
+    ]);
+    expect(result?.abstract).toMatch(FULL_ABSTRACT_REGEX);
+    expect(result?.downloads).toBe(6);
+    expect(result?.paperUrl).toBe("https://ling.auf.net/lingbuzz/010638");
+  });
+
+  test("stores an empty abstract when the page has none", () => {
+    const result = parsePaperPage(
+      readFixture("paper-no-abstract.html"),
+      "008050"
+    );
+
+    expect(result?.title).toBe(
+      "Distributivity Strengthens Reciprocity and Collectivity Weakens It"
+    );
+    expect(result?.abstract).toBe("");
+  });
+
+  test("keeps text after inline tags and separates words at line breaks", () => {
+    const html =
+      '<title>T</title><body><div class="heading"><h1>T</h1><span>A</span></div><div class="abstract">In <i>Counterfactuals</i>, Lewis<br><br>noticed</div></body>';
+    expect(parsePaperPage(html, "001237")?.abstract).toBe(
+      "In Counterfactuals, Lewis noticed"
+    );
   });
 
   test("returns null when title matches the main page title (no paper)", () => {
-    const html = `
-      <html>
-      <head><title>lingbuzz - archive of linguistics articles</title></head>
-      <body></body>
-      </html>
-    `;
-    const result = parsePaperPage(html, "009999");
-    expect(result).toBeNull();
+    const html =
+      "<title>lingbuzz - archive of linguistics articles</title><body></body>";
+    expect(parsePaperPage(html, "009999")).toBeNull();
   });
 
-  test("returns null when header information is missing", () => {
-    const html = `
-      <html>
-      <head><title>Some Paper</title></head>
-      <body>
-        <center>Only Title Here</center>
-      </body>
-      </html>
-    `;
-    const result = parsePaperPage(html, "001235");
-    expect(result).toBeNull();
+  test("returns null when the heading has no authors", () => {
+    const html =
+      '<title>Paper</title><body><div class="heading"><h1>Only title</h1></div></body>';
+    expect(parsePaperPage(html, "001235")).toBeNull();
   });
 
-  test("handles missing optional fields correctly", () => {
-    const html = `
-      <html>
-      <head><title>Title</title></head>
-      <body>
-        <center>
-          Minimal Paper<br>
-          Author Name
-        </center>
-        <!-- No table, no abstract -->
-      </body>
-      </html>
-    `;
+  test("handles missing optional fields", () => {
+    const html =
+      '<title>T</title><body><div class="heading"><h1>Minimal Paper</h1><span>Author Name</span></div></body>';
     const result = parsePaperPage(html, "001236");
 
-    expect(result).not.toBeNull();
     expect(result?.title).toBe("Minimal Paper");
     expect(result?.date).toBe("");
     expect(result?.publishedIn).toBe("");
     expect(result?.keywords).toEqual([""]);
+    expect(result?.abstract).toBe("");
     expect(result?.downloads).toBe(0);
   });
 });

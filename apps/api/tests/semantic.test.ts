@@ -1,15 +1,12 @@
-import { beforeEach, describe, expect, test, vi } from "vitest";
-
-vi.mock("@lingbuzz/db/queries/select", () => {
-  return {
-    selectPaperByLingbuzzId: vi.fn(),
-  };
-});
-
 import type { Db } from "@lingbuzz/db";
 import { selectPaperByLingbuzzId } from "@lingbuzz/db/queries/select";
 import { Hono } from "hono";
+import { beforeEach, describe, expect, test, vi } from "vitest";
 import semanticRoute from "../src/routes/semantic";
+
+vi.mock("@lingbuzz/db/queries/select", () => ({
+  selectPaperByLingbuzzId: vi.fn(),
+}));
 
 const mockSelectPaper = vi.mocked(selectPaperByLingbuzzId);
 

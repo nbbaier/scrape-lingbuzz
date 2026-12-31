@@ -10,13 +10,13 @@ export interface SyncRunStart {
 }
 
 export interface SyncRunFinish {
-  finishedAt: Date;
-  papersSeen: number;
-  papersNew: number;
-  papersUpdated: number;
-  papersFailed: number;
-  success: boolean;
   errorMessage?: string;
+  finishedAt: Date;
+  papersFailed: number;
+  papersNew: number;
+  papersSeen: number;
+  papersUpdated: number;
+  success: boolean;
 }
 
 /**

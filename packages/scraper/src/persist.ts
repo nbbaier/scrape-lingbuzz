@@ -1,10 +1,12 @@
 import type { Db } from "@lingbuzz/db";
+import type {
+  InsertAuthor,
+  InsertAuthorsPaper,
+  InsertKeywordsPaper,
+  InsertPaper,
+} from "@lingbuzz/db/queries/insert";
 import {
   buildConflictUpdateColumns,
-  type InsertAuthor,
-  type InsertAuthorsPaper,
-  type InsertKeywordsPaper,
-  type InsertPaper,
   insertAuthor,
   insertAuthorsPapers,
   insertKeyword,
@@ -48,13 +50,14 @@ export async function persistPaper(
     returning: { paperId: papers.paperId },
   });
 
-  const paperId = (paperResult as { paperId: number }[])[0].paperId;
+  const [{ paperId }] = paperResult as { paperId: number }[];
 
   // Insert keywords
   for (const keyword of new Set(paper.keywords)) {
     if (!keyword) {
       continue;
     }
+    // biome-ignore lint/performance/noAwaitInLoops: keyword inserts are ordered to keep conflict handling deterministic
     await insertKeyword(
       db,
       { keyword },
@@ -79,6 +82,7 @@ export async function persistPaper(
 
   // Insert author-paper relations
   for (const [position, authorData] of authorMap) {
+    // biome-ignore lint/performance/noAwaitInLoops: author upserts are ordered to keep conflict handling deterministic
     const authorId = await ensureAuthor(db, authorData);
     if (!authorId) {
       continue;
@@ -122,9 +126,7 @@ async function ensureAuthor(
   if (author.authorUrl) {
     try {
       const profile = await fetchAuthorProfile(author.authorUrl);
-      email = profile.email;
-      affiliation = profile.affiliation;
-      website = profile.website;
+      ({ email, affiliation, website } = profile);
     } catch (error) {
       logger.warn(
         `Failed to fetch author profile for ${author.username}`,

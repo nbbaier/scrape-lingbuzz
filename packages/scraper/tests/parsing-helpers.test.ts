@@ -2,94 +2,40 @@ import { JSDOM } from "jsdom";
 import { describe, expect, test } from "vitest";
 import {
   parseAbstract,
-  parseCenterElement,
+  parseHeading,
   parseTable,
 } from "../src/parsing-helpers";
 
-describe("parseCenterElement", () => {
-  test("extracts title, authors, and date from center element", () => {
-    const html = `
-      <html>
-        <body>
-          <center>
-            Title of the Paper<br>
-            Author One, Author Two<br>
-            January 2024
-          </center>
-        </body>
-      </html>
-    `;
-    const document = new JSDOM(html).window.document;
-    const result = parseCenterElement(document);
+describe("parseHeading", () => {
+  const parse = (body: string) =>
+    parseHeading(new JSDOM(`<body>${body}</body>`).window.document);
 
-    expect(result).toHaveLength(3);
-    expect(result[0]).toBe("Title of the Paper");
-    expect(result[1]).toBe("Author One, Author Two");
-    expect(result[2]).toBe("January 2024");
+  test("extracts title, authors, and date", () => {
+    expect(
+      parse(`<div class="heading">
+        <h1><a href="#">Title, with a comma</a></h1>
+        <span><a>Author One</a></span><span>, <a>Author Two</a></span>
+        <br>
+        January 2024
+      </div>`)
+    ).toEqual({
+      title: "Title, with a comma",
+      authors: ["Author One", "Author Two"],
+      date: "January 2024",
+    });
   });
 
-  test("returns empty array when center element is missing", () => {
-    const html = "<html><body><div>No center element</div></body></html>";
-    const document = new JSDOM(html).window.document;
-    const result = parseCenterElement(document);
-
-    expect(result).toEqual([]);
+  test("keeps an author name containing a comma whole", () => {
+    const result = parse(
+      '<div class="heading"><h1>T</h1><span>A One, Jr.</span></div>'
+    );
+    expect(result?.authors).toEqual(["A One, Jr."]);
+    expect(result?.date).toBe("");
   });
 
-  test("handles self-closing br tags", () => {
-    const html = `
-      <html>
-        <body>
-          <center>
-            Title<br/>
-            Authors<br />
-            Date
-          </center>
-        </body>
-      </html>
-    `;
-    const document = new JSDOM(html).window.document;
-    const result = parseCenterElement(document);
-
-    expect(result).toHaveLength(3);
-  });
-
-  test("strips HTML tags from lines", () => {
-    const html = `
-      <html>
-        <body>
-          <center>
-            <b>Bold Title</b><br>
-            <a href="#">Author Link</a><br>
-            <i>Italic Date</i>
-          </center>
-        </body>
-      </html>
-    `;
-    const document = new JSDOM(html).window.document;
-    const result = parseCenterElement(document);
-
-    expect(result[0]).toBe("Bold Title");
-    expect(result[1]).toBe("Author Link");
-    expect(result[2]).toBe("Italic Date");
-  });
-
-  test("filters empty lines", () => {
-    const html = `
-      <html>
-        <body>
-          <center>
-            Title<br>
-            <br>
-            Authors
-          </center>
-        </body>
-      </html>
-    `;
-    const document = new JSDOM(html).window.document;
-    const result = parseCenterElement(document);
-
-    expect(result).toEqual(["Title", "Authors"]);
+  test("returns null without a heading or title", () => {
+    expect(parse("<div>Nothing</div>")).toBeNull();
+    expect(parse('<div class="heading"></div>')).toBeNull();
   });
 });
 
@@ -106,7 +52,7 @@ describe("parseTable", () => {
         </body>
       </html>
     `;
-    const document = new JSDOM(html).window.document;
+    const { document } = new JSDOM(html).window;
     const result = parseTable(document);
 
     expect(result.get("keywords")).toBe("syntax, semantics");
@@ -116,7 +62,7 @@ describe("parseTable", () => {
 
   test("returns empty map when table is missing", () => {
     const html = "<html><body><div>No table</div></body></html>";
-    const document = new JSDOM(html).window.document;
+    const { document } = new JSDOM(html).window;
     const result = parseTable(document);
 
     expect(result.size).toBe(0);
@@ -133,7 +79,7 @@ describe("parseTable", () => {
         </body>
       </html>
     `;
-    const document = new JSDOM(html).window.document;
+    const { document } = new JSDOM(html).window;
     const result = parseTable(document);
 
     expect(result.size).toBe(1);
@@ -150,7 +96,7 @@ describe("parseTable", () => {
         </body>
       </html>
     `;
-    const document = new JSDOM(html).window.document;
+    const { document } = new JSDOM(html).window;
     const result = parseTable(document);
 
     expect(result.get("format")).toBe("PDF");
@@ -166,7 +112,7 @@ describe("parseTable", () => {
         </body>
       </html>
     `;
-    const document = new JSDOM(html).window.document;
+    const { document } = new JSDOM(html).window;
     const result = parseTable(document);
 
     expect(result.get("key")).toBe("value");
