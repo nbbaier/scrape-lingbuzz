@@ -165,7 +165,7 @@ Used by the alternative scraper in `src/get-articles.ts` for listing view parsin
 
 - `schema/index.ts`: drizzle tables — `papers`, `authors`, `keywords`, `authorsToPapers`, `keywordsToPapers`, `syncRuns`; `shared-cols.ts` holds shared columns (`rowCreatedAt` with `$defaultFn`); `relations.ts` holds drizzle relations
 - `queries/`: `select.ts`, `insert.ts` (with `buildConflictUpdateColumns` for upserts), `search.ts` (FTS5 full-text with `SearchSyntaxError`), `sync.ts`, `query-utils.ts`
-- `client.ts`: `createDb()` builds the drizzle client from env; `trigger.ts` exports a drizzle `Trigger` (author timestamp)
+- `client.ts`: `createDb()` builds the drizzle client from env
 - Schema changes: `bun run db:generate` then `bun run db:migrate`; never hand-edit `migrations/`
 
 **API** (`apps/api/src/`):
