@@ -3,6 +3,7 @@
 ## Project Vision
 
 Transform lingbuzz (https://ling.auf.net/lingbuzz) from a static archive into a modern, searchable linguistics research platform with:
+
 - Comprehensive database of linguistics papers with structured metadata
 - API for programmatic access to paper data
 - Modern web interface with advanced search, filtering, and citation tools
@@ -18,6 +19,7 @@ Transform lingbuzz (https://ling.auf.net/lingbuzz) from a static archive into a 
 **Status**: Completed (commit `e03a9ea`)
 
 **Deliverables**:
+
 - Bun monorepo with workspaces (`packages/*`, `apps/*`)
 - `packages/db` (@lingbuzz/db) — Drizzle ORM + Turso database layer
   - 5-table schema (authors, papers, keywords, junction tables)
@@ -27,6 +29,7 @@ Transform lingbuzz (https://ling.auf.net/lingbuzz) from a static archive into a 
 - Root workspace scripts for DB management
 
 **What's working**:
+
 - `bun run db:generate` / `bun run db:migrate` — manage schema changes
 - Root scraper still works unchanged at `src/index.ts`
 - All DB functionality available via @lingbuzz/db
@@ -38,6 +41,7 @@ Transform lingbuzz (https://ling.auf.net/lingbuzz) from a static archive into a 
 **Status**: Completed (commit `281b1f6`, branch `refactor/monorepo`)
 
 **Scope**:
+
 1. **Scraper migration** (`packages/scraper`) — combines two scrapers:
    - Foundation: scrape-lingbuzz's well-tested parsing logic
    - Enhancement: slb's author enrichment (email, affiliation, website)
@@ -57,14 +61,17 @@ Transform lingbuzz (https://ling.auf.net/lingbuzz) from a static archive into a 
 
 **Scraping strategy**:
 Papers appear on lingbuzz listing with three states:
+
 - **"new"** → first-time upload, always full scrape
 - **"freshly changed"** → new PDF version, update version info
 - **date only** (e.g. "2026-01") → existing paper, skip (or full scrape if new to DB)
 
 **Key files**:
+
 - See `PHASE2.md` for detailed file-by-file plan, source mappings, test migration strategy
 
 **What's working**:
+
 - `bun --filter @lingbuzz/scraper test` — 80 tests pass (8 files)
 - `bun --filter @lingbuzz/scraper typecheck` — clean
 - `bun run check` — biome passes on all new files
@@ -77,6 +84,7 @@ Papers appear on lingbuzz listing with three states:
 **Status**: Completed (commit `6a2e8a1`, branch `refactor/monorepo`)
 
 **Deliverables completed**:
+
 - Added FTS5 virtual table and sync triggers in DB migration
 - Implemented typed search queries in `@lingbuzz/db`
 - Wired API `/search` endpoint to FTS5 search and count
@@ -84,6 +92,7 @@ Papers appear on lingbuzz listing with three states:
 - Added manual reindex scripts (`db:rebuild-fts`, `setup:fts`)
 
 **What's working**:
+
 - FTS5 migration exists at `packages/db/migrations/20260217103528_fts5_search.sql`
 - Search query module at `packages/db/src/queries/search.ts`
 - API route uses DB search queries at `apps/api/src/routes/search.ts`
@@ -96,12 +105,14 @@ Papers appear on lingbuzz listing with three states:
 **Status**: Not started
 
 **Deliverables**:
+
 - Evaluate embedding model (e.g., OpenAI, Hugging Face)
 - Store embeddings in Turso (or separate vector DB)
 - Implement semantic similarity search
 - Integrate with API as `/search/semantic?q=...`
 
 **Notes**:
+
 - Lower priority than FTS5 (lexical search covers most use cases)
 - Consider cost/latency trade-offs with Turso
 
@@ -112,6 +123,7 @@ Papers appear on lingbuzz listing with three states:
 **Status**: Prototype exists (modern-lingbuzz), not integrated
 
 **Deliverables**:
+
 - Refine/rebuild Next.js frontend (in `apps/web`)
 - Connect to `apps/api` endpoints
 - Implement features:
@@ -132,6 +144,7 @@ Papers appear on lingbuzz listing with three states:
 **Status**: Not started
 
 **Deliverables**:
+
 - Beyond "freshly changed" status from lingbuzz:
   - Detect abstract changes
   - Detect author list changes
@@ -141,6 +154,7 @@ Papers appear on lingbuzz listing with three states:
 - Surface in API and frontend
 
 **Notes**:
+
 - Requires comparing paper details across scrape runs
 - Consider storing snapshot of previous version for diff computation
 
@@ -149,6 +163,7 @@ Papers appear on lingbuzz listing with three states:
 ### Phase 7: Advanced Features (Future)
 
 Potential future work (not scheduled):
+
 - User accounts and reading lists
 - Paper annotations/notes
 - Notification system (new papers in watched keywords)
@@ -238,15 +253,19 @@ Potential future work (not scheduled):
 ## Known Constraints & Gotchas
 
 ### DB Connection in Workers
+
 @lingbuzz/db creates connection eagerly from `process.env`. CF Workers use `Env` bindings. Phase 2 uses middleware workaround (set `process.env` from Worker bindings). Phase 4+ should refactor to factory pattern.
 
 ### jsdom + Workers
+
 jsdom requires Node APIs, can't run in CF Workers. Scraper must run on Bun (VPS, cron, or separate Worker-incompatible environment).
 
 ### Unicode in Keywords
+
 `split-keywords.ts` uses regex with special Unicode characters (U+F0D7 private-use area). File must be copied byte-for-byte; never rewrite via text editor.
 
 ### FTS5 Limitations
+
 Turso's FTS5 support is good but not as featureful as PostgreSQL full-text search. Semantic search (Phase 4) will be critical for relevance beyond keyword matching.
 
 ---
@@ -268,6 +287,7 @@ Turso's FTS5 support is good but not as featureful as PostgreSQL full-text searc
 **Owner**: nbbaier
 **Tech Stack**: Bun, TypeScript, Drizzle ORM, Turso, Hono, Next.js, Cloudflare Workers
 **Repositories**:
+
 - scrape-lingbuzz (main monorepo, branch `refactor/monorepo`)
 - slb (legacy, used as reference for DB schema and scraper enrichment)
 - modern-lingbuzz (legacy, used as frontend reference)

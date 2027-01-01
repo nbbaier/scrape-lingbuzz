@@ -118,7 +118,4 @@ export type AuthorsToPapersTable = typeof authorsToPapers;
 export type KeywordsToPapersTable = typeof keywordsToPapers;
 export type DataTimeTable = AuthorsTable | PapersTable;
 export type DatabaseTable =
-  | DataTimeTable
-  | KeywordsTable
-  | AuthorsToPapersTable
-  | KeywordsToPapersTable;
+  DataTimeTable | KeywordsTable | AuthorsToPapersTable | KeywordsToPapersTable;

@@ -1,5 +1,5 @@
+import type { SearchField } from "@lingbuzz/db/queries/search";
 import {
-  type SearchField,
   SearchSyntaxError,
   searchPapers,
   searchPapersCount,

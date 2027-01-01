@@ -17,19 +17,20 @@ Phase 1 established the Bun monorepo with `packages/db` (@lingbuzz/db). Phase 2 
 ### Scraping Strategy
 
 Lingbuzz listing pages show papers in three states:
+
 - **"new"** — first-time upload
 - **"freshly changed"** — new PDF version
 - **date only** (e.g. "2026-01") — everything else
 
 Classification logic (in `detect.ts`):
 
-| Status | In DB? | Action |
-|--------|--------|--------|
-| "new" | No | Full scrape |
-| "new" | Yes | Skip |
-| "freshly changed" | — | Update version (always) |
-| date only | No | Full scrape |
-| date only | Yes | Skip |
+| Status            | In DB? | Action                  |
+| ----------------- | ------ | ----------------------- |
+| "new"             | No     | Full scrape             |
+| "new"             | Yes    | Skip                    |
+| "freshly changed" | —      | Update version (always) |
+| date only         | No     | Full scrape             |
+| date only         | Yes    | Skip                    |
 
 ### File Structure
 
@@ -69,6 +70,7 @@ packages/scraper/
 **A1. Package config**
 
 `packages/scraper/package.json`:
+
 - Name: `@lingbuzz/scraper`
 - Dependencies: `@lingbuzz/db` (workspace:*), `jsdom`, `@types/jsdom`, `zod`
 - Scripts: `start` (bun src/index.ts), `test` (vitest run), `typecheck`
@@ -77,13 +79,13 @@ packages/scraper/
 
 **A2. Pure utilities (migrate as-is from root src/)**
 
-| Source | Destination | Changes |
-|--------|-------------|---------|
-| `src/utils/retry.ts` | `src/utils/retry.ts` | Import constants from local `../constants` |
-| `src/utils/logger.ts` | `src/utils/logger.ts` | None |
-| `src/utils/utils.ts` (just `mapWithConcurrency` + `chunkArray`) | `src/utils/concurrency.ts` | Extract only these 2 functions |
-| `src/parsing-helpers.ts` | `src/parsing-helpers.ts` | None |
-| `src/split-keywords.ts` | `src/split-keywords.ts` | Update split regex to also handle semicolons: `/[,;](?![^{[(<]*[\])}>])/` (from slb) |
+| Source                                                          | Destination                | Changes                                                                              |
+| --------------------------------------------------------------- | -------------------------- | ------------------------------------------------------------------------------------ |
+| `src/utils/retry.ts`                                            | `src/utils/retry.ts`       | Import constants from local `../constants`                                           |
+| `src/utils/logger.ts`                                           | `src/utils/logger.ts`      | None                                                                                 |
+| `src/utils/utils.ts` (just `mapWithConcurrency` + `chunkArray`) | `src/utils/concurrency.ts` | Extract only these 2 functions                                                       |
+| `src/parsing-helpers.ts`                                        | `src/parsing-helpers.ts`   | None                                                                                 |
+| `src/split-keywords.ts`                                         | `src/split-keywords.ts`    | Update split regex to also handle semicolons: `/[,;](?![^{[(<]*[\])}>])/` (from slb) |
 
 **A3. `constants.ts`** — Merge root `src/constants.ts` + slb `src/config.ts`
 
@@ -113,7 +115,7 @@ export interface ListingRow {
   paperId: string;
   title: string;
   status: PaperStatus;
-  authors: Map<number, ListingAuthor>;  // position -> author
+  authors: Map<number, ListingAuthor>; // position -> author
   downloadUrl: string;
   paperUrl: string;
 }
@@ -139,6 +141,7 @@ Replace old `PaperSchema` fields: `id` → `lingbuzzId`, `link` → `paperUrl`, 
 **A6. `listing.ts`** — From slb's `utils/extractors.ts` + `utils/common.ts`
 
 Key functions:
+
 - `generateListingUrls()` — paginated URL generation from paper count
 - `fetchListingPage(url)` → `ListingRow[]` — fetch + parse all rows
 - `parseListingRow(row: HTMLTableRowElement)` → `ListingRow | null` — extract status, authors (with usernames from `<a>` hrefs), paper ID, title, download URL
@@ -159,7 +162,7 @@ export async function fetchAuthorProfile(authorUrl: string): Promise<{
   email: string;
   affiliation: string;
   website: string;
-}>
+}>;
 ```
 
 Uses slb's CSS selector approach for the author profile page. Wraps with `fetchWithRetry`.
@@ -172,10 +175,11 @@ export type ScrapeAction =
   | { action: "update-version"; row: ListingRow }
   | { action: "skip"; row: ListingRow; reason: string };
 
-export async function classifyRows(rows: ListingRow[]): Promise<ScrapeAction[]>
+export async function classifyRows(rows: ListingRow[]): Promise<ScrapeAction[]>;
 ```
 
 Logic:
+
 - "freshly changed" → always `update-version`
 - "new" or date-only → query `selectPaperByLingbuzzId()`. Not found → `full-scrape`. Found → `skip`.
 
@@ -185,15 +189,16 @@ Logic:
 export async function persistPaper(
   paper: ParsedPaper,
   authors: Map<number, ListingAuthor>
-): Promise<{ paperId: number }>
+): Promise<{ paperId: number }>;
 
 export async function persistAuthor(
   author: ListingAuthor,
   enriched?: { email: string; affiliation: string; website: string }
-): Promise<{ authorId: number }>
+): Promise<{ authorId: number }>;
 ```
 
 `persistPaper` flow:
+
 1. Split date into year/month
 2. Insert paper via `insertPaper()` with returning paperId
 3. For each keyword: upsert via `insertKeyword()`, get keywordId, link via `insertKeywordsPapers()`
@@ -204,6 +209,7 @@ Uses: `insertPaper`, `insertAuthor`, `insertKeyword`, `insertAuthorsPapers`, `in
 **A11. `index.ts`** — Main orchestration
 
 Flow:
+
 1. Generate listing page URLs
 2. For each page:
    - Fetch page → parse rows → `ListingRow[]`
@@ -217,15 +223,15 @@ Flow:
 
 ### Test Migration
 
-| Root test | Scraper test | Changes |
-|-----------|-------------|---------|
-| `parsing-helpers.test.ts` | `parsing-helpers.test.ts` | Update imports only |
-| `split-keywords.test.ts` | `split-keywords.test.ts` | Update imports, add semicolon delimiter test |
-| `parsing.test.ts` | `paper-parser.test.ts` | Rename fn + field assertions |
-| `retry.test.ts` | `retry.test.ts` | Update imports only |
-| `logger.test.ts` | `logger.test.ts` | Update imports only |
-| `utils.test.ts` | `concurrency.test.ts` | Update imports only |
-| `new-ids.test.ts` | **Skip** | Replaced by listing approach, write new `listing.test.ts` + `detect.test.ts` |
+| Root test                 | Scraper test              | Changes                                                                      |
+| ------------------------- | ------------------------- | ---------------------------------------------------------------------------- |
+| `parsing-helpers.test.ts` | `parsing-helpers.test.ts` | Update imports only                                                          |
+| `split-keywords.test.ts`  | `split-keywords.test.ts`  | Update imports, add semicolon delimiter test                                 |
+| `parsing.test.ts`         | `paper-parser.test.ts`    | Rename fn + field assertions                                                 |
+| `retry.test.ts`           | `retry.test.ts`           | Update imports only                                                          |
+| `logger.test.ts`          | `logger.test.ts`          | Update imports only                                                          |
+| `utils.test.ts`           | `concurrency.test.ts`     | Update imports only                                                          |
+| `new-ids.test.ts`         | **Skip**                  | Replaced by listing approach, write new `listing.test.ts` + `detect.test.ts` |
 
 ---
 
@@ -249,6 +255,7 @@ apps/api/
 **B1. Package config**
 
 `apps/api/package.json`:
+
 - Name: `@lingbuzz/api`
 - Dependencies: `@lingbuzz/db` (workspace:*), `hono`
 - DevDependencies: `@cloudflare/workers-types`, `wrangler`

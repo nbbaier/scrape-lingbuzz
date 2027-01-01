@@ -1,14 +1,13 @@
+import type { Db } from "@lingbuzz/db";
+import { selectPaperByLingbuzzId } from "@lingbuzz/db/queries/select";
 import { describe, expect, test, vi } from "vitest";
+import { classifyRows } from "../src/detect";
 import type { ListingRow } from "../src/types";
 
 // Mock @lingbuzz/db before importing detect
 vi.mock("@lingbuzz/db/queries/select", () => ({
   selectPaperByLingbuzzId: vi.fn(),
 }));
-
-import type { Db } from "@lingbuzz/db";
-import { selectPaperByLingbuzzId } from "@lingbuzz/db/queries/select";
-import { classifyRows } from "../src/detect";
 
 const mockDb = {} as Db;
 

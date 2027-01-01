@@ -1,19 +1,16 @@
-import { beforeEach, describe, expect, test, vi } from "vitest";
-
-vi.mock("@lingbuzz/db/queries/select", () => {
-  return {
-    selectUnembeddedPapers: vi.fn(),
-    markPapersEmbedded: vi.fn(),
-  };
-});
-
 import type { Db } from "@lingbuzz/db";
 import {
   markPapersEmbedded,
   selectUnembeddedPapers,
 } from "@lingbuzz/db/queries/select";
 import { Hono } from "hono";
+import { beforeEach, describe, expect, test, vi } from "vitest";
 import adminRoute from "../src/routes/admin";
+
+vi.mock("@lingbuzz/db/queries/select", () => ({
+  selectUnembeddedPapers: vi.fn(),
+  markPapersEmbedded: vi.fn(),
+}));
 
 const mockSelectUnembedded = vi.mocked(selectUnembeddedPapers);
 const mockMarkEmbedded = vi.mocked(markPapersEmbedded);

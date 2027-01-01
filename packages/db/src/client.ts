@@ -28,8 +28,8 @@ const schema = {
 };
 
 export interface DbConfig {
-  url: string;
   authToken?: string;
+  url: string;
 }
 
 export function createDb(config: DbConfig) {

@@ -43,13 +43,21 @@ if (Number(existing.rows[0].n) > 0) {
   throw new Error(`${TABLE} is not empty -- refusing to double-seed`);
 }
 
+const inserts = await Promise.all(
+  toSeed.map(async (entry: { tag: string; when: number }) => {
+    const sql = await readFile(
+      join(MIGRATIONS_DIR, `${entry.tag}.sql`),
+      "utf8"
+    );
+    return {
+      sql: `INSERT INTO ${TABLE} (hash, created_at) VALUES (?, ?)`,
+      args: [createHash("sha256").update(sql).digest("hex"), entry.when],
+    };
+  })
+);
+await db.batch(inserts, "write");
+
 for (const entry of toSeed) {
-  const sql = await readFile(join(MIGRATIONS_DIR, `${entry.tag}.sql`), "utf8");
-  const hash = createHash("sha256").update(sql).digest("hex");
-  await db.execute({
-    sql: `INSERT INTO ${TABLE} (hash, created_at) VALUES (?, ?)`,
-    args: [hash, entry.when],
-  });
   process.stdout.write(`seeded ${entry.tag} (when=${entry.when})\n`);
 }
 

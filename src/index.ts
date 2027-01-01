@@ -40,7 +40,7 @@ const newIdsList = await newIds();
  */
 async function scrapePapers(ids: number[] = []) {
   await mapWithConcurrency(ids, CHUNK_SIZE, async (id) => {
-    stats.papersAttempted++;
+    stats.papersAttempted += 1;
     try {
       const paperId = id.toString().padStart(PAPER_ID_LENGTH, "0");
       const html = await getPaperHtml(paperId);
@@ -49,12 +49,12 @@ async function scrapePapers(ids: number[] = []) {
 
       if (paper) {
         papers.push(paper);
-        stats.papersSucceeded++;
+        stats.papersSucceeded += 1;
       } else {
-        stats.papersSkipped++;
+        stats.papersSkipped += 1;
       }
     } catch (e) {
-      stats.papersFailed++;
+      stats.papersFailed += 1;
       logger.error(`Failed to scrape paper with id ${id}`, e);
     }
   });
@@ -68,8 +68,8 @@ async function scrapePapers(ids: number[] = []) {
       updatedPapersData.filter((item) => Object.keys(item).length !== 0)
     )
       // biome-ignore lint/suspicious/noControlCharactersInRegex: control characters sometimes appear in scraped HTML content; strip them to ensure the generated papers.json contains only valid JSON text
-      .replace(/[\u0000-\u001F\u007F-\u009F]/g, "")
-      .replace(/\s+/g, " ")
+      .replace(/[\u0000-\u001F\u007F-\u009F]/gu, "")
+      .replace(/\s+/gu, " ")
       .trim()
   );
 }
@@ -97,6 +97,18 @@ function printStats() {
   }
 }
 
+/**
+ * Fails the run when papers were found but none could be scraped, which
+ * usually means the site's HTML changed. Otherwise the run would stay green.
+ */
+function assertSomePapersScraped() {
+  if (stats.papersAttempted > 0 && stats.papersSucceeded === 0) {
+    throw new Error(
+      `None of the ${stats.papersAttempted} new papers could be scraped; the site's HTML may have changed`
+    );
+  }
+}
+
 const currentPapers = await loadPapers();
 
 if (currentPapers.length === 0) {
@@ -109,11 +121,13 @@ if (currentPapers.length === 0) {
   await scrapePapers(ids);
   logger.info("Scraping complete");
   printStats();
+  assertSomePapersScraped();
 } else if (newIdsList.length > 0) {
   logger.info(`Scraping ${newIdsList.length} new papers`);
   await scrapePapers(newIdsList);
   logger.info("Scraping complete");
   printStats();
+  assertSomePapersScraped();
 } else {
   logger.info("No new papers to scrape");
 }

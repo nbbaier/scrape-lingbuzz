@@ -2,7 +2,7 @@
 
 Outcome of a design-grilling session (2026-07-04) that unified four repos
 (`scrape-lingbuzz`, `slb`, `astro-lingbuzz`, `modern-lingbuzz`) into this
-monorepo as the single project. See `CONTEXT.md` for the domain glossary and
+monorepo as the single project. See `GLOSSARY.md` for the domain glossary and
 `docs/adr/` for decisions with recorded trade-offs.
 
 ## What this is
@@ -69,7 +69,7 @@ metadata **including download counts over time**, which the DB does not store.
 This is the raw material for a future trends/stats feature. Tag the final
 legacy commit (`legacy/json-scraper-final`); delete the ~25 orphaned bot
 branches (`perf-*`, `jules-*`, `optimize-*`). If repo size ever becomes a real
-problem, mine the snapshots into a DB table *before* any history pruning.
+problem, mine the snapshots into a DB table _before_ any history pruning.
 
 ## Sibling repo wind-down
 

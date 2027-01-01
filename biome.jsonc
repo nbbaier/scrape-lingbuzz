@@ -4,6 +4,11 @@
   "javascript": { "globals": ["Bun"] },
   "files": {
     "maxSize": 20971520,
-    "includes": ["**/*", "!!**/papers.json", "!**/migrations"]
+    "includes": [
+      "**/*",
+      "!!**/papers.json",
+      "!**/migrations",
+      "!**/tests/fixtures"
+    ]
   }
 }

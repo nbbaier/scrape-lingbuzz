@@ -36,7 +36,7 @@ semantic.get("/", async (c) => {
     if (!Array.isArray(embeddingData) || embeddingData.length < 1) {
       throw new Error("Unexpected AI response shape");
     }
-    const vector = embeddingData[0];
+    const [vector] = embeddingData;
 
     const vectorResults = await c.env.VECTORIZE.query(vector, {
       topK: limit,
@@ -50,7 +50,7 @@ semantic.get("/", async (c) => {
         return {
           score: match.score,
           lingbuzzId,
-          title: (match.metadata?.title as string) ?? null,
+          title: (match.metadata?.title as string | undefined) ?? null,
           paper: paper ?? null,
         };
       })

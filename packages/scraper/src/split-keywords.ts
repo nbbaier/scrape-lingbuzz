@@ -8,8 +8,8 @@
  * @param {string} inputString - The string of keywords to be split.
  * @returns {string[]} An array of individual keywords.
  */
-const SPLIT_REGEX = /[,;](?![^{[(<]*[\])}>])/;
-const RESPLIT_REGEX = / ·|-|–||\/ /;
+const SPLIT_REGEX = /[,;](?![^{[(<]*[\])}>])/u;
+const RESPLIT_REGEX = / ·|-|–||\/ /u;
 
 export function splitKeywords(inputString: string): string[] {
   return inputString

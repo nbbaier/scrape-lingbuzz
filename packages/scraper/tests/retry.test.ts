@@ -18,7 +18,7 @@ describe("withRetry", () => {
   test("retries on failure and eventually succeeds", async () => {
     let attempts = 0;
     const fn = vi.fn(() => {
-      attempts++;
+      attempts += 1;
       if (attempts < 3) {
         return Promise.reject(new Error("fail"));
       }
@@ -81,10 +81,12 @@ describe("fetchWithRetry", () => {
 
   beforeEach(() => {
     originalFetch = globalThis.fetch;
+    vi.useFakeTimers();
   });
 
   afterEach(() => {
     globalThis.fetch = originalFetch;
+    vi.useRealTimers();
   });
 
   test("returns response on successful fetch", async () => {
@@ -101,14 +103,16 @@ describe("fetchWithRetry", () => {
     const mockResponse = new Response("success", { status: 200 });
 
     setFetchMock(() => {
-      attempts++;
+      attempts += 1;
       if (attempts < 3) {
         return Promise.reject(new Error("Network error"));
       }
       return Promise.resolve(mockResponse);
     });
 
-    const result = await fetchWithRetry("https://example.com", undefined, 3);
+    const promise = fetchWithRetry("https://example.com", undefined, 3);
+    await vi.runAllTimersAsync();
+    const result = await promise;
     expect(result).toBe(mockResponse);
     expect(globalThis.fetch).toHaveBeenCalledTimes(3);
   });
@@ -122,14 +126,16 @@ describe("fetchWithRetry", () => {
     const successResponse = new Response("success", { status: 200 });
 
     setFetchMock(() => {
-      attempts++;
+      attempts += 1;
       if (attempts < 2) {
         return Promise.resolve(errorResponse);
       }
       return Promise.resolve(successResponse);
     });
 
-    const result = await fetchWithRetry("https://example.com", undefined, 3);
+    const promise = fetchWithRetry("https://example.com", undefined, 3);
+    await vi.runAllTimersAsync();
+    const result = await promise;
     expect(result).toBe(successResponse);
     expect(globalThis.fetch).toHaveBeenCalledTimes(2);
   });
@@ -141,18 +147,22 @@ describe("fetchWithRetry", () => {
     });
     setFetchMock(() => Promise.resolve(errorResponse));
 
-    await expect(
+    const assertion = expect(
       fetchWithRetry("https://example.com", undefined, 2)
     ).rejects.toThrow("HTTP 500: Internal Server Error");
+    await vi.runAllTimersAsync();
+    await assertion;
     expect(globalThis.fetch).toHaveBeenCalledTimes(3); // initial + 2 retries
   });
 
   test("throws after max retries on network errors", async () => {
     setFetchMock(() => Promise.reject(new Error("Network error")));
 
-    await expect(
+    const assertion = expect(
       fetchWithRetry("https://example.com", undefined, 2)
     ).rejects.toThrow("Network error");
+    await vi.runAllTimersAsync();
+    await assertion;
     expect(globalThis.fetch).toHaveBeenCalledTimes(3); // initial + 2 retries
   });
 

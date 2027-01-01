@@ -1,5 +1,7 @@
 // Base URLs
 export const BASE_URL = "https://ling.auf.net/";
+// Lists every paper; the front page leaves some out
+export const LISTING_URL = "https://ling.auf.net/lingbuzz/buzz";
 export const PAPERS_FILE_PATH = "./papers.json";
 
 // Scraping configuration
@@ -8,9 +10,8 @@ export const MAX_RETRIES = 3; // Maximum retry attempts for failed requests
 export const RETRY_BASE_DELAY_MS = 1000; // Base delay for exponential backoff
 
 // Pagination configuration (lingbuzz-specific)
-export const PAGINATION_FIRST_START = 1; // First page start value
-export const PAGINATION_SECOND_START = 31; // Second page start value
-export const PAGINATION_INCREMENT = 100; // Increment for subsequent pages
+export const FIRST_PAGE_SIZE = 50; // Papers on the first listing page
+export const PAGE_SIZE = 100; // Papers on each later listing page
 
 // Paper ID configuration
 export const PAPER_ID_LENGTH = 6; // Length of zero-padded paper IDs

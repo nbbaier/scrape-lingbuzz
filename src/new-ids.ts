@@ -1,71 +1,59 @@
 import { JSDOM } from "jsdom";
-import { BASE_URL } from "./constants";
+import { LISTING_URL } from "./constants";
 import type { Paper } from "./types";
 import { logger } from "./utils/logger";
 import { fetchWithRetry } from "./utils/retry";
 import { loadPapers } from "./utils/utils";
 
-const LINGBUZZ_ID_REGEX = /\/lingbuzz\/(\d{6})/;
+const LINGBUZZ_ID_REGEX = /\/lingbuzz\/(?<lingbuzzId>\d{6})/u;
 
 /**
- * Retrieves the front page IDs from the website "https://ling.auf.net/".
+ * Retrieves the paper IDs on the first page of the "All the Buzz" listing.
  *
- * @returns A promise that resolves to an array of numbers representing the front page IDs.
+ * @returns A promise that resolves to an array of unique paper IDs.
+ * @throws If the listing table is missing or contains no paper links.
  */
-async function getFrontPageIds(): Promise<number[]> {
-  const res = await fetchWithRetry(BASE_URL);
+async function getListedIds(): Promise<number[]> {
+  const res = await fetchWithRetry(LISTING_URL);
   const html = await res.text();
-  const document = new JSDOM(html).window.document;
+  const { document } = new JSDOM(html).window;
 
-  const tables = document.body.querySelectorAll("table");
+  const table = document.querySelector("table.articles");
+  if (!table) {
+    throw new Error("Failed to scrape listing: articles table not found");
+  }
 
-  let mainTable: Element | null = null;
-  for (const table of tables) {
-    const nested = table.querySelector("td > table");
-    if (nested?.querySelector(`a[href*="/lingbuzz/"]`)) {
-      mainTable = nested;
-      break;
+  const ids = new Set<number>();
+  for (const link of table.querySelectorAll("a")) {
+    const id = LINGBUZZ_ID_REGEX.exec(link.href)?.[1];
+    if (id) {
+      ids.add(Number.parseInt(id, 10));
     }
   }
 
-  if (!mainTable) {
-    throw new Error("Failed to scrape front page: main table not found");
+  if (ids.size === 0) {
+    throw new Error("Failed to scrape listing: no paper IDs found");
   }
 
-  const hrefs = Array.from(mainTable.querySelectorAll("a"))
-    .map((a) => a.href)
-    .filter((href) => LINGBUZZ_ID_REGEX.test(href)) // filter hrefs that match the regex
-    .map((href) => {
-      const match = LINGBUZZ_ID_REGEX.exec(href);
-      return match ? match[1] : ""; // return the first capturing group (the 6-digit number)
-    })
-    .map((id) => Number.parseInt(id, 10));
-
-  return [...new Set(hrefs)];
+  return [...ids];
 }
 
 /**
- * Retrieves the newest ID from the front page of the website "https://ling.auf.net/".
+ * Retrieves the newest ID from the listing.
  *
  * @returns A promise that resolves to the newest ID as a number.
  */
 export async function newestId(): Promise<number> {
-  const hrefs = await getFrontPageIds();
-
-  if (hrefs.length === 0) {
-    throw new Error("No paper IDs found on front page");
-  }
-
-  return Math.max(...hrefs);
+  return Math.max(...(await getListedIds()));
 }
 
 /**
- * Retrieves the new IDs from the front page and compares them with the IDs of the current papers.
+ * Retrieves the new IDs from the listing and compares them with the IDs of the current papers.
  *
  * @returns A promise that resolves to an array of new IDs.
  */
 export async function newIds(): Promise<number[]> {
-  const hrefs = await getFrontPageIds();
+  const listedIds = await getListedIds();
 
   let currentPapers: Paper[] = [];
 
@@ -84,10 +72,10 @@ export async function newIds(): Promise<number[]> {
     currentPapers.map((paper) => Number.parseInt(paper.id, 10))
   );
 
-  const newPaperIds = hrefs.filter((id) => !currentIds.has(id));
+  const newPaperIds = listedIds.filter((id) => !currentIds.has(id));
 
   if (newPaperIds.length > 0) {
-    logger.info(`Found ${newPaperIds.length} new paper IDs on front page`);
+    logger.info(`Found ${newPaperIds.length} new paper IDs in the listing`);
   }
 
   return newPaperIds;
